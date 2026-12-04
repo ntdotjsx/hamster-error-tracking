@@ -1,6 +1,6 @@
 # Hamster Error Tracking
 
-Server-side error alerts for Node.js and Bun. Send errors to a Discord webhook, optionally mention a developer role for critical incidents, and plug in another notification channel through the same tracker. The package has zero runtime dependencies.
+Server-side error alerts for Node.js and Bun. Send errors to a Discord webhook, optionally mention a developer role for critical incidents, and plug in additional notification channels through the same tracker. Zero runtime dependencies.
 
 ## Install
 
@@ -8,47 +8,62 @@ Server-side error alerts for Node.js and Bun. Send errors to a Discord webhook, 
 npm install hamster-error-tracking
 # or
 bun add hamster-error-tracking
+# or
+pnpm add hamster-error-tracking
 ```
 
-The package targets Node.js 22.12+ and Bun. For Next.js on Vercel, use the Node.js runtime. For a local build, run `npm ci`, `bun run build`, and `npm pack`, then install the resulting `.tgz` by path.
+Targets **Node.js 22.12+** and **Bun**. For Next.js on Vercel, use the Node.js runtime (`process.env.NEXT_RUNTIME === 'nodejs'`).
 
 ## Set up Discord and environment variables
 
-1. Open **Edit Channel → Integrations → Webhooks** in the target Discord channel, create a webhook, and copy its URL.
-2. Put the URL in the app's server-side environment. Replace the example URL with your own. Leave the Role ID commented out until you want critical alerts to ping a role.
+1. In Discord, open **Edit Channel → Integrations → Webhooks**, create a webhook, and copy its URL.
+2. Add the environment variables to your server environment (see [.env.example](.env.example)). Keep `DISCORD_DEVELOPER_ROLE_ID` commented out until you want `critical` alerts to ping a role.
 
 ```dotenv
 DISCORD_WEBHOOK_URL=https://discord.com/api/webhooks/WEBHOOK_ID/WEBHOOK_TOKEN
 HAMSTER_SERVICE_NAME=checkout-api
 # DISCORD_DEVELOPER_ROLE_ID=123456789012345678
+# HAMSTER_INCLUDE_STACK=true
+# NODE_ENV=production
+# VERCEL_ENV=production
+# VERCEL_GIT_COMMIT_SHA=
 ```
 
-| Variable | How Hamster uses it |
-| --- | --- |
-| `DISCORD_WEBHOOK_URL` | Required for the default Discord transport. Without it, `init()` leaves default delivery disabled. |
-| `HAMSTER_SERVICE_NAME` | Optional name shown on alerts. Defaults to the app's npm package name or `app`. An explicit `service` passed to `init()` takes precedence. |
-| `DISCORD_DEVELOPER_ROLE_ID` | Optional Discord Role ID. Only `critical` alerts ping this role. |
-| `VERCEL_ENV` / `NODE_ENV` | Optional environment shown in alerts. Uses `VERCEL_ENV` first, then `NODE_ENV`, then `development`. Vercel and Next.js normally set these for you. |
-| `VERCEL_GIT_COMMIT_SHA` | Optional default release shown in Diagnostics. Vercel can supply it. |
-| `HAMSTER_INCLUDE_STACK` | Optional. Set to `true` to show stack frames in the default Discord tracker. |
+### Environment variable reference
 
-- **Next.js locally** — put the variables in `.env.local` at the app root, add [instrumentation.ts](examples/nextjs/instrumentation.ts), and restart the app.
-- **Next.js on Vercel** — open **Project → Settings → Environment Variables**. Set the variables for **Production** and, if needed, **Preview**. Redeploy after changing them. Use a test webhook for Preview.
-- **Elysia on Bun** — put the variables in `.env` at the app root and call `init()` when starting the server. Bun loads the file when you run the app.
-- **Node.js** — set the variables through your deployment environment, or run a local server with `node --env-file=.env server.mjs`.
+| Variable | Required | Default / Fallback Order | Purpose |
+| --- | --- | --- | --- |
+| `DISCORD_WEBHOOK_URL` | Yes (default transport) | `init({ webhookUrl })` → `DISCORD_WEBHOOK_URL` | Discord Incoming Webhook URL (`https://discord.com/api/webhooks/...`). Without it (and without custom `transports`), `init()` leaves tracking disabled. |
+| `HAMSTER_SERVICE_NAME` | No | `init({ service })` → `HAMSTER_SERVICE_NAME` → `npm_package_name` → `'app'` | Service name shown in Discord Context. |
+| `DISCORD_DEVELOPER_ROLE_ID` | No | `init({ roleIds })` → `[DISCORD_DEVELOPER_ROLE_ID]` → `[]` | Discord Role ID (17–20 digit snowflake). Only `severity: 'critical'` alerts ping this role. |
+| `HAMSTER_INCLUDE_STACK` | No | `init({ includeStack })` → `HAMSTER_INCLUDE_STACK === 'true'` → `false` | Set to `true` to include bounded stack frames in alerts. |
+| `VERCEL_ENV` / `NODE_ENV` | No | `init({ environment })` → `VERCEL_ENV` → `NODE_ENV` → `'development'` | Environment label shown in Discord Context. |
+| `VERCEL_GIT_COMMIT_SHA` | No | `captureException({ release })` → `init({ release })` → `VERCEL_GIT_COMMIT_SHA` | Release / commit SHA shown in Diagnostics. |
 
-Keep the URL in your server's secret settings and use a fresh webhook URL if it is exposed. For Next.js, keep these variables free of the `NEXT_PUBLIC_` prefix. [Next.js environment variables](https://nextjs.org/docs/app/guides/environment-variables) · [Vercel environment variables](https://vercel.com/docs/environment-variables) · [Bun environment variables](https://bun.com/docs/runtime/environment-variables) · [Node.js CLI](https://nodejs.org/api/cli.html#--env-fileconfig)
+### Where to place `.env` per runtime
 
-To enable developer pings, turn on Discord Developer Mode, use **Copy Role ID** on the test role, and set `DISCORD_DEVELOPER_ROLE_ID`. The role must be mentionable and members need access to the channel. Send a regular `error` and a `critical` event to verify only the second sends a role ping.
+- **Next.js locally** — put variables in `.env.local` at the project root, add [instrumentation.ts](examples/nextjs/instrumentation.ts), and restart the dev server.
+- **Next.js on Vercel** — open **Project → Settings → Environment Variables**, configure for **Production** (and a separate test webhook for **Preview**), then redeploy.
+- **Elysia on Bun** — put variables in `.env` at the project root and call `init()` at server startup. Bun loads `.env` automatically.
+- **Node.js** — inject variables via your deployment platform, or locally with `node --env-file=.env server.mjs`.
 
-A regular Discord text channel works directly. For an existing thread, add `?thread_id=THREAD_ID` to the webhook URL. [Discord Webhook API](https://docs.discord.com/developers/resources/webhook#execute-webhook) · [Allowed Mentions](https://docs.discord.com/developers/resources/message#allowed-mentions-object)
+> **Security:** Never expose these variables to the browser and never prefix them with `NEXT_PUBLIC_`. Rotate the webhook URL immediately if it is ever leaked.
 
-## Capture errors
+### Discord role mentions and threads
+
+- **Role mentions:** Enable Discord Developer Mode, right-click the role → **Copy Role ID**, and set `DISCORD_DEVELOPER_ROLE_ID` (or pass `roleIds: ['...']` to `init()` — up to 10 role IDs). The role must be mentionable and members need access to the channel.
+- **Discord threads:** Append `?thread_id=THREAD_ID` to `DISCORD_WEBHOOK_URL` to post into an existing thread.
+
+References: [Next.js env vars](https://nextjs.org/docs/app/guides/environment-variables) · [Vercel env vars](https://vercel.com/docs/environment-variables) · [Bun env vars](https://bun.com/docs/runtime/environment-variables) · [Node.js `--env-file`](https://nodejs.org/api/cli.html#--env-fileconfig) · [Discord Webhook API](https://docs.discord.com/developers/resources/webhook#execute-webhook)
+
+## Quick start
 
 ```ts
 import * as Hamster from 'hamster-error-tracking';
 
-Hamster.init({ service: 'checkout' }); // Once in the server startup code.
+// Call once during server startup.
+// With DISCORD_WEBHOOK_URL set, Hamster.init() works with no arguments.
+Hamster.init({ service: 'checkout' });
 
 try {
   await processOrder();
@@ -59,51 +74,193 @@ try {
     severity: 'critical',
     statusCode: 503,
     route: '/orders/[id]',
+    method: 'POST',
   });
+
   for (const delivery of result?.deliveries ?? []) {
     if (delivery.status === 'failed') {
       console.warn('Error alert delivery failed', result?.eventId, delivery.reason);
     }
   }
+
   throw error;
 }
 ```
 
-With only `DISCORD_WEBHOOK_URL` configured, `Hamster.init()` is enough. It reads `DISCORD_DEVELOPER_ROLE_ID` for critical alerts, `HAMSTER_SERVICE_NAME` for the service name, and `VERCEL_ENV` or `NODE_ENV` for the environment. Pass `enabled: false` to disable the default tracker. Without a configured transport, captures resolve to `undefined`. The standalone `captureError` export is an alias for `captureException`.
+`captureError` is exported as an alias for `captureException`. Without a configured transport (or when `init({ enabled: false })` is called), captures resolve to `undefined`.
 
-Set `title` and `description` per call to explain what failed and what the developer should check. When omitted or blank, Discord uses the error name and the available error message. If enabled, stack frames follow the description. See the [Developer Guide](skills/hamster-error-tracking/references/developer-guide.md) and [Codex skill](skills/hamster-error-tracking/SKILL.md) for integration patterns.
+## Framework integrations
 
-### Discord reaction GIFs
+### Next.js (App Router / Pages Router on Node.js runtime)
 
-Alerts show a status label and reaction GIF by default. Pass an HTTP `statusCode` when known. If omitted, the tracker checks for a numeric `statusCode` or `status` on the thrown error. It accepts integer HTTP error codes from 400 to 599.
+Copy [examples/nextjs/instrumentation.ts](examples/nextjs/instrumentation.ts) to your project root (or `src/` alongside `app/` or `pages/`):
+
+```ts
+import type { Instrumentation } from 'next';
+import { captureRequestError, init } from 'hamster-error-tracking';
+
+export function register() {
+  if (process.env.NEXT_RUNTIME === 'nodejs') init();
+}
+
+export const onRequestError: Instrumentation.onRequestError = captureRequestError;
+```
+
+For custom titles, descriptions, or severity per route, wrap `captureRequestError` in your own hook and pass `details` as the 4th argument:
+
+```ts
+export const onRequestError: Instrumentation.onRequestError = async (error, request, context) => {
+  await captureRequestError(error, request, context, {
+    title: 'Unhandled Next.js request error',
+    severity: context.routePath.startsWith('/api/payments') ? 'critical' : 'error',
+  });
+};
+```
+
+`captureRequestError` automatically extracts `x-vercel-id` or `x-request-id` when valid.
+
+### Elysia on Bun
+
+Register `.onError(...)` before defining routes (see [examples/elysia/app.ts](examples/elysia/app.ts)):
+
+```ts
+import { Elysia } from 'elysia';
+import { captureException, init } from 'hamster-error-tracking';
+
+init();
+
+export const app = new Elysia()
+  .onError(async ({ error, code, request, route, set }) => {
+    if (code === 'NOT_FOUND' || code === 'VALIDATION' || code === 'PARSE') return;
+    const status = typeof error === 'object' && error !== null && 'status' in error ? error.status : set.status;
+    if (typeof status === 'number' && status >= 400 && status < 500) return;
+
+    await captureException(error, {
+      title: 'API request failed',
+      description: 'Check the API logs for the route shown below.',
+      severity: error instanceof Error && error.name === 'CriticalServiceError' ? 'critical' : 'error',
+      statusCode: typeof status === 'number' ? status : undefined,
+      method: request.method,
+      route,
+      framework: 'elysia',
+    });
+  });
+```
+
+### Other frameworks and background jobs
+
+Call `init()` once at server or worker startup and `await captureException(error, context)` inside your error handler or job `catch` block. Pass a route template such as `/orders/[id]` and set `severity: 'critical'` only for incidents that should wake developers.
+
+## API reference
+
+### `init(options?: InitOptions)`
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `webhookUrl` | `string` | `DISCORD_WEBHOOK_URL` | Discord webhook URL for the default transport. |
+| `roleIds` | `readonly string[]` | `[DISCORD_DEVELOPER_ROLE_ID]` | Up to 10 Discord Role IDs to ping on `critical` alerts. |
+| `includeGif` | `boolean` | `true` | Include status reaction GIF thumbnail in Discord embeds. |
+| `service` | `string` | `HAMSTER_SERVICE_NAME \|\| npm_package_name \|\| 'app'` | Service name shown in alerts (max 100 chars). |
+| `environment` | `string` | `VERCEL_ENV \|\| NODE_ENV \|\| 'development'` | Environment label shown in alerts (max 64 chars). |
+| `release` | `string` | `VERCEL_GIT_COMMIT_SHA` | Default release / commit SHA in Diagnostics (max 120 chars). |
+| `timeoutMs` | `number` | `2000` | Per-event delivery budget in ms including retries (`1`–`30000`). |
+| `maxInFlight` | `number` | `8` | Max concurrent in-flight transport calls per tracker (`1`–`128`). |
+| `includeMessage` | `boolean` | `true` | Include exception message and cause text. Set `false` for sensitive errors. |
+| `includeStack` | `boolean` | `HAMSTER_INCLUDE_STACK === 'true'` | Opt in to bounded stack frames (`Stack trace` block). |
+| `transports` | `readonly Transport[]` | Default Discord transport | Explicit transport list; replaces the env-based Discord default. |
+| `enabled` | `boolean` | `true` | Set `false` to disable the default tracker cleanly. |
+
+### `captureException(error, context?)` / `captureError(error, context?)`
+
+| Context Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `title` | `string` | Error `name` | Custom Discord embed title (max 256 chars). |
+| `description` | `string` | — | Custom developer summary / runbook hint (max 2400 chars). |
+| `severity` | `'error' \| 'critical'` | `'error'` | Use `'critical'` to ping configured Discord role(s). |
+| `statusCode` | `number` | `error.statusCode ?? error.status` | Integer HTTP error code `400`–`599` used for status label and GIF. |
+| `route` | `string` | — | Route template (e.g. `/orders/[id]`, query/hash stripped, max 200 chars). |
+| `method` | `string` | — | HTTP method (e.g. `POST`, max 24 chars). |
+| `requestId` | `string` | — | Request correlation ID (max 120 chars). |
+| `release` | `string` | `init({ release })` | Release override for this event (max 120 chars). |
+| `framework` | `string` | — | Framework label (e.g. `nextjs`, `elysia`, max 48 chars). |
+
+Returns `Promise<CaptureResult | undefined>`:
+
+```ts
+type CaptureResult = {
+  eventId: string;
+  deliveries: Array<
+    | { transport: string; status: 'delivered' }
+    | {
+        transport: string;
+        status: 'failed';
+        reason: 'timeout' | 'capacity' | 'rate_limit' | 'http' | 'network' | 'transport';
+        statusCode?: number;
+      }
+  >;
+};
+```
+
+### Custom transports and `createTracker()`
+
+Use `createTracker()` for independent tracker instances, or pass custom `Transport` implementations to `init({ transports: [...] })`. Including `transports` replaces the env-based Discord default — include `discordWebhook(...)` in the array to keep Discord alongside another channel:
+
+```ts
+import { createTracker, discordWebhook, init, type Transport } from 'hamster-error-tracking';
+
+const slackTransport: Transport = {
+  name: 'slack',
+  async send(event, signal, deadline) {
+    if (performance.now() >= deadline) return { status: 'failed', reason: 'timeout' };
+    const res = await fetch(process.env.SLACK_WEBHOOK_URL!, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: `[${event.service}] ${event.title ?? event.name}` }),
+      signal,
+    });
+    return res.ok
+      ? { status: 'delivered' }
+      : { status: 'failed', reason: 'http', statusCode: res.status };
+  },
+};
+
+init({
+  service: 'checkout',
+  transports: [
+    discordWebhook({ webhookUrl: process.env.DISCORD_WEBHOOK_URL!, includeGif: true }),
+    slackTransport,
+  ],
+});
+
+// Or create a standalone tracker instance:
+const billingTracker = createTracker({
+  service: 'billing',
+  environment: process.env.NODE_ENV ?? 'development',
+  transports: [slackTransport],
+});
+```
+
+## Discord alert layout and reaction GIFs
+
+Alerts render in a single Discord embed with the status header, Developer summary, **Error** details (type, code/Next.js digest, message, cause), **Context**, a copyable **Diagnostics** code block (Event ID, Request ID, Route, Release), an optional **Stack trace** block, and a reaction GIF thumbnail in the top-right corner.
 
 | Alert | Discord label | Reaction |
 | --- | --- | --- |
-| Unknown HTTP status | Error · Needs investigation | [Cat with tongue out](https://tenor.com/view/cat-with-tongue-eat-it-up-hungry-thirsty-feed-gif-15619190926149517407) |
-| `4xx` | Client error · HTTP code | [Side-eye cat](https://tenor.com/view/cat-filter-side-eye-oop-embarrassed-gif-15410565035060767590) |
-| `5xx` | Server error · HTTP code | [Ralph Wiggum “I’m in danger”](https://tenor.com/view/ralph-wiggum-the-simpsons-simpsons-i%27m-in-danger-im-in-danger-gif-12212469452113785130) |
-| `critical` | Critical incident, with the HTTP code when known | Ralph Wiggum “I’m in danger” |
+| Unknown HTTP status | `🔎 Error · Needs investigation` | [Cat with tongue out](https://tenor.com/view/cat-with-tongue-eat-it-up-hungry-thirsty-feed-gif-15619190926149517407) |
+| `4xx` | `😬 Client error · HTTP 4xx` | [Side-eye cat](https://tenor.com/view/cat-filter-side-eye-oop-embarrassed-gif-15410565035060767590) |
+| `5xx` | `⚠️ Server error · HTTP 5xx` | [Ralph Wiggum "I'm in danger"](https://tenor.com/view/ralph-wiggum-the-simpsons-simpsons-i%27m-in-danger-im-in-danger-gif-12212469452113785130) |
+| `critical` | `🚨 Critical incident` (+ HTTP code when known) | Ralph Wiggum "I'm in danger" |
 
-Set `init({ includeGif: false })` or `discordWebhook({ webhookUrl, includeGif: false })` for text-only alerts. Role notifications still require `severity: 'critical'` and a configured role.
-
-One Discord embed contains the status, Developer summary, Error details, Context, and a **Diagnostics** code block. The GIF is in the top-right thumbnail. The **Error** section shows the exception type, message, error code or Next.js digest, and available cause. Set `includeMessage: false` if you want to omit exception messages and cause text.
-
-Copy the Event ID and any available Request ID, route, and release from **Diagnostics**. The Next.js hook can use `x-vercel-id` or `x-request-id` when it contains a valid identifier. Set `HAMSTER_INCLUDE_STACK=true` or `init({ includeStack: true })` to get a separate **Stack trace** block. [Discord code blocks](https://support.discord.com/hc/en-us/articles/210298617-Markdown-Text-101-Chat-Formatting-Bold-Italic-Underline)
-
-- **Next.js on Vercel** — copy [instrumentation.ts](examples/nextjs/instrumentation.ts) to the app root, or `src/` alongside `app/` or `pages/`. It connects Next.js 15+ server errors directly to `captureRequestError` and awaits each alert. For custom title, description, or severity, call `captureRequestError(error, request, context, details)` inside your own hook. [Next.js instrumentation](https://nextjs.org/docs/app/api-reference/file-conventions/instrumentation)
-- **Elysia on Bun** — use the hook in [app.ts](examples/elysia/app.ts) on the application before defining its routes. Its hook lets Elysia continue handling the original error. For a plugin, use Elysia's error-hook scope settings as needed. [Elysia error handling](https://elysiajs.com/patterns/error-handling)
-- **Other frameworks and jobs** — call `init()` at server startup and `await captureException(error, context)` from your error handler or job boundary. Pass a route template such as `/orders/[id]` and explicitly set `severity: 'critical'` for incidents that should wake developers.
+Set `init({ includeGif: false })` or `discordWebhook({ webhookUrl, includeGif: false })` for text-only alerts.
 
 ## Delivery and data handling
 
-- `captureError()` returns an event ID and one outcome per transport. A failed outcome may include an HTTP status code, never Discord response text or the webhook URL. Set up your application's logging for failed outcomes.
-- The default delivery budget is **2 seconds per event**, including retries, and the default capacity is **8 in-flight transport calls per tracker instance**. Change these with `timeoutMs` and `maxInFlight`. Discord uses `wait=true` and can retry once for a `429` with usable retry guidance or an explicit transient `5xx` within budget. A retry after a `5xx` can produce a duplicate. Timeouts, network failures, permanent HTTP failures, and overload are reported to the application. Delivery is best effort and uses no persistent queue.
-- The alert includes service, environment, severity, and an event ID. Optional context accepts only route, method, request ID, release, and framework. Pass values suitable for operational alerts. The tracker removes common credential and token patterns, but application error names, messages, and metadata can still contain sensitive data. Where message content is sensitive, set `includeMessage: false`. Stack frames are opt-in with `includeStack: true`.
-- Discord pings are explicitly allowlisted and appear in message content only for `critical`. Mentions in error text never page users or roles.
+- **Non-throwing outcomes:** `captureException()` returns an `eventId` and per-transport outcomes. Failed outcomes may include an HTTP status code, never Discord response text or webhook URLs.
+- **Bounded retries & timeouts:** Default budget is **2 seconds** (`timeoutMs`) and **8 in-flight calls** (`maxInFlight`). Discord uses `wait=true` and retries once on `429` (when valid retry guidance fits within budget) or transient `500`/`502`/`503`/`504` within budget. Delivery is best-effort with no persistent queue.
+- **Redaction & safety:** Common webhook URLs, DB credentials, bearer/basic auth headers, JWTs, API tokens, query strings, and `password`/`secret`/`token`/`api_key`/`cookie` pairs are redacted automatically. For highly sensitive errors, set `includeMessage: false`.
+- **Safe mentions:** Role pings are strictly allowlisted via `allowed_mentions` and sent only for `critical` events. Mentions inside error text never ping users or roles.
 
-## Add another notification channel
-
-Supply a `Transport` with a `name` and an asynchronous `send(event, signal, deadline)` method. Read the normalized `ErrorEvent`, forward `signal` to any network call, respect the deadline on the `performance.now()` clock, and return `{ status: 'delivered' }` or a typed failure. An explicit `transports` array in `init()` replaces the environment-based Discord default. To send to both Discord and another channel, include `discordWebhook(...)` and the other transport in the array. Use `createTracker()` when you need independent trackers in the same process.
+See also the [Developer Guide (Thai)](skills/hamster-error-tracking/references/developer-guide.md) and [Agent Skill](skills/hamster-error-tracking/SKILL.md).
 
 ## Develop
 
@@ -114,4 +271,4 @@ bun test --coverage
 npm pack --dry-run
 ```
 
-For a package smoke test, run `npm pack`, install the tarball in a separate consumer project with npm or Bun, and run `node /path/to/hamster-error-tracking/tests/package-smoke.mjs` from the consumer directory. Use `bun` in place of `node` to verify the Bun runtime. The script uses a simulated Discord response.
+For a package smoke test, run `npm pack`, install the tarball in a separate consumer project with npm or Bun, and run `node /path/to/hamster-error-tracking/tests/package-smoke.mjs` (or `bun`) from the consumer directory.

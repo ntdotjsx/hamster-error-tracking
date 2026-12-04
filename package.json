@@ -12,6 +12,7 @@
     }
   },
   "files": [
+    ".env.example",
     "dist",
     "examples",
     "skills/hamster-error-tracking"
