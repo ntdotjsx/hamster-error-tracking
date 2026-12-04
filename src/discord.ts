@@ -12,9 +12,9 @@ export interface DiscordWebhookOptions {
 const snowflake = /^[1-9]\d{16,19}$/;
 const webhookPath = /^\/api\/(?:v\d+\/)?webhooks\/[1-9]\d{16,19}\/[A-Za-z0-9_-]+\/?$/;
 const reactionGifs = {
-  investigation: 'https://media1.tenor.com/m/2MKDZLAlgF8AAAAd/cat-with-tongue-eat-it-up.gif',
-  clientError: 'https://media1.tenor.com/m/1d1TQC7aK2YAAAAd/cat-filter.gif',
-  danger: 'https://media1.tenor.com/m/qXtoQyONMSoAAAAd/ralph-wiggum-the-simpsons.gif',
+  investigation: 'https://media.tenor.com/2MKDZLAlgF8AAAAM/cat-with-tongue-eat-it-up.gif',
+  clientError: 'https://media.tenor.com/1d1TQC7aK2YAAAAM/cat-filter.gif',
+  danger: 'https://media.tenor.com/qXtoQyONMSoAAAAM/ralph-wiggum-the-simpsons.gif',
 };
 
 function discordUrl(rawUrl: string): string {
@@ -67,8 +67,13 @@ function appearance({ severity, statusCode }: ErrorEvent) {
 
 function payload(event: ErrorEvent, roles: string[], includeGif: boolean) {
   const mentions = event.severity === 'critical' ? roles : [];
-  const summary = event.description ?? event.message;
   const status = appearance(event);
+  const error = [
+    `**Type** ${text(singleLine(event.name))}`,
+    event.errorCode && `**Code** ${text(singleLine(event.errorCode))}`,
+    event.message && `**Message** ${text(singleLine(event.message.slice(0, 450)))}`,
+    event.cause && `**Cause** ${text(singleLine(event.cause))}`,
+  ].filter(Boolean).join('\n');
   const diagnostics: ReadonlyArray<readonly [string, string | undefined]> = [
     ['Event ID', event.id],
     ['Request ID', event.requestId],
@@ -83,27 +88,36 @@ function payload(event: ErrorEvent, roles: string[], includeGif: boolean) {
     ['Method', event.route ? undefined : event.method],
   ];
   return {
-    content: [
-      `## ${status.label}`,
-      mentions.length ? mentions.map((id) => `<@&${id}>`).join(' ') : undefined,
-      '**Diagnostics**',
-      codeBlock(diagnostics.flatMap(([name, value]) => value ? [`${name}: ${singleLine(value)}`] : []).join('\n')),
-    ].filter(Boolean).join('\n'),
+    content: mentions.length ? mentions.map((id) => `<@&${id}>`).join(' ') : undefined,
     allowed_mentions: { parse: [], roles: mentions },
     embeds: [{
       title: text(event.title ?? event.name),
-      description: [summary && text(summary), event.stack && codeBlock(text(event.stack))]
-        .filter(Boolean).join('\n\n') || undefined,
+      description: [`**${status.label}**`, event.description && text(event.description)].filter(Boolean).join('\n\n'),
       color: status.color,
-      image: includeGif ? { url: status.gif } : undefined,
+      thumbnail: includeGif ? { url: status.gif } : undefined,
       timestamp: event.timestamp,
-      fields: [{
-        name: 'Context',
-        inline: false,
-        value: context.flatMap(([name, value]) => value
-          ? [`**${name}** ${text(singleLine(value)).replace(/[*_~|]/g, '\\$&')}`]
-          : []).join('\n'),
-      }],
+      fields: [
+        { name: 'Error', inline: false, value: error },
+        {
+          name: 'Context',
+          inline: false,
+          value: context.flatMap(([name, value]) => value
+            ? [`**${name}** ${text(singleLine(value)).replace(/[*_~|]/g, '\\$&')}`]
+            : []).join('\n'),
+        },
+        {
+          name: 'Diagnostics',
+          inline: false,
+          value: codeBlock(diagnostics.flatMap(([name, value]) => value
+            ? [`${name}: ${singleLine(value)}`]
+            : []).join('\n')),
+        },
+        ...(event.stack ? [{
+          name: 'Stack trace',
+          inline: false,
+          value: codeBlock(text(event.stack.slice(0, 1000))),
+        }] : []),
+      ],
     }],
   };
 }
@@ -162,8 +176,8 @@ export function discordWebhook(options: DiscordWebhookOptions): Transport {
         try {
           response = await sendRequest(url, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
             redirect: 'error',
+            headers: { 'Content-Type': 'application/json' },
             body,
             signal,
           });

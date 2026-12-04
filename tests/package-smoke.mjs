@@ -26,7 +26,8 @@ init({
     webhookUrl: 'https://discord.com/api/webhooks/123456789012345679/mock-token',
     roleIds: [roleId],
     async fetch(url, request) {
-      assert.equal(new URL(url).searchParams.get('wait'), 'true');
+      const target = new URL(url);
+      assert.equal(target.searchParams.get('wait'), 'true');
       alerts.push(JSON.parse(request.body));
       return Response.json({ id: 'mock-message' });
     },
@@ -42,14 +43,14 @@ const critical = await captureException(new Error('fixture'), {
 });
 assert.equal(regular.deliveries[0].status, 'delivered');
 assert.equal(critical.deliveries[0].status, 'delivered');
-assert.match(alerts[0].content, /^## 🔎 Error · Needs investigation\n/);
-assert.doesNotMatch(alerts[0].content, /<@/);
+assert.equal(alerts[0].content, undefined);
+assert.ok(alerts[0].embeds[0].description.startsWith('**🔎 Error · Needs investigation**'));
 assert.deepEqual(alerts[1].allowed_mentions, { parse: [], roles: [roleId] });
-assert.equal(alerts[1].content.split('\n')[1], `<@&${roleId}>`);
+assert.equal(alerts[1].content, `<@&${roleId}>`);
 assert.equal(alerts[1].embeds[0].title, 'Operation failed');
-assert.equal(alerts[1].embeds[0].description, 'Review the upstream service.');
-assert.match(alerts[1].content, /^## 🚨 Critical incident · HTTP 503\n/);
-assert.ok(alerts[1].content.includes(`Event ID: ${critical.eventId}`));
+assert.equal(alerts[1].embeds[0].description, '**🚨 Critical incident · HTTP 503**\n\nReview the upstream service.');
+assert.ok(alerts[1].embeds[0].fields[2].value.includes(`Event ID: ${critical.eventId}`));
 assert.equal(alerts[1].embeds[0].fields[0].inline, false);
-assert.match(alerts[1].embeds[0].image.url, /ralph-wiggum-the-simpsons\.gif$/);
+assert.match(alerts[1].embeds[0].thumbnail.url, /ralph-wiggum-the-simpsons\.gif$/);
+assert.equal(alerts[1].embeds[0].image, undefined);
 console.log(`Package smoke test passed for v${manifest.version}`);

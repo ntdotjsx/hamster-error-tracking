@@ -17,6 +17,7 @@ function harness(
     transports: [discordWebhook({
       webhookUrl: options.webhookUrl ?? webhook,
       roleIds: options.roleIds,
+      includeGif: false,
       async fetch(input, init) {
         requests.push(new Request(input, init));
         return respond(requests.length);
@@ -62,20 +63,25 @@ describe('webhook configuration and payload', () => {
     expect(request.method).toBe('POST');
     expect(request.headers.get('content-type')).toBe('application/json');
     expect(url.searchParams.toString()).toBe('thread_id=123456789012345681&wait=true');
-    expect(packet.content.split('\n').slice(0, 3)).toEqual([
-      '## 🚨 Critical incident · HTTP 503',
-      `<@&${firstRole}> <@&${secondRole}>`,
-      '**Diagnostics**',
-    ]);
-    expect(packet.content).toContain([
-      '```', `Event ID: ${result.eventId}`, 'Request ID: request123', 'Route: POST /api/outage',
-      'Release: release123', '```',
-    ].join('\n'));
+    expect(packet.content).toBe(`<@&${firstRole}> <@&${secondRole}>`);
+    expect(packet.embeds).toHaveLength(1);
+    expect(packet.embeds[0].description).toStartWith('**🚨 Critical incident · HTTP 503**\n');
     expect(packet.allowed_mentions).toEqual({ parse: [], roles: [firstRole, secondRole] });
     expect(packet.embeds[0].title).not.toContain('<@');
     expect(packet.embeds[0].fields).toEqual([{
+      name: 'Error',
+      value: '**Type** Error\n**Message** outage',
+      inline: false,
+    }, {
       name: 'Context',
       value: '**Service** api\n**Environment** test\n**Severity** critical\n**Framework** nextjs',
+      inline: false,
+    }, {
+      name: 'Diagnostics',
+      value: [
+        '```', `Event ID: ${result.eventId}`, 'Request ID: request123', 'Route: POST /api/outage',
+        'Release: release123', '```',
+      ].join('\n'),
       inline: false,
     }]);
     expect(result.deliveries).toEqual([{ transport: 'discord', status: 'delivered' }]);
@@ -91,7 +97,7 @@ describe('webhook configuration and payload', () => {
     const { captureError, requests } = harness(() => new Response(null, { status: 204 }));
     await captureError('outage', { severity: 'critical' });
     const packet = await requests[0].json();
-    expect(packet.content).not.toContain('<@');
+    expect(packet.content).toBeUndefined();
     expect(packet.allowed_mentions).toEqual({ parse: [], roles: [] });
     expect(packet.embeds[0].color).toBe(0xe33232);
   });
@@ -103,19 +109,19 @@ describe('webhook configuration and payload', () => {
       route: '/api/<id>',
       release: 'tag\twith\nwhitespace',
     });
-    const { content, allowed_mentions } = await requests[0].json();
-    expect(content.match(/```/g)).toEqual(['```', '```']);
-    expect(content).toContain('Request ID: abcˋˋˋ @everyone\nRoute: /api/<id>\nRelease: tag with whitespace');
+    const { embeds, allowed_mentions } = await requests[0].json();
+    const diagnostics = embeds[0].fields[2].value;
+    expect(diagnostics.match(/```/g)).toEqual(['```', '```']);
+    expect(diagnostics).toContain('Request ID: abcˋˋˋ @everyone\nRoute: /api/<id>\nRelease: tag with whitespace');
     expect(allowed_mentions).toEqual({ parse: [], roles: [] });
   });
 
   test('reports an HTTP method without adding an empty Route to diagnostics', async () => {
     const { captureError, requests } = harness(() => new Response(null, { status: 204 }));
     const result = await captureError(new Error('fixture'), { method: 'GET' });
-    const { content, embeds } = await requests[0].json();
-    expect(content).toEndWith([`Event ID: ${result.eventId}`, '```'].join('\n'));
-    expect(content).not.toContain('Route:');
-    expect(embeds[0].fields[0].value).toContain('**Method** GET');
+    const { embeds } = await requests[0].json();
+    expect(embeds[0].fields[2].value).toBe(['```', `Event ID: ${result.eventId}`, '```'].join('\n'));
+    expect(embeds[0].fields[1].value).toContain('**Method** GET');
   });
 });
 

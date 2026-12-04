@@ -16,6 +16,7 @@ function withDiscord(
     transports: [discordWebhook({
       webhookUrl,
       roleIds: [role],
+      includeGif: false,
       async fetch(input, init) {
         const request = new Request(input, init);
         requests.push(request);
@@ -27,6 +28,22 @@ function withDiscord(
 }
 
 describe('Discord transport', () => {
+  test('preserves technical error details alongside a custom summary', async () => {
+    const { tracker, requests } = withDiscord(() => new Response(null, { status: 204 }), { includeStack: true });
+    const error = Object.assign(new Error('Connection refused', {
+      cause: new TypeError('password=fixture-secret'),
+    }), { code: 'ECONNREFUSED' });
+    error.stack = 'Error: Connection refused\n    at chargeOrder (checkout.ts:42:7)';
+    await tracker.captureError(error, { title: 'Payment failed', description: 'Review the gateway logs.' });
+    const payload = await requests[0].json();
+    expect(payload.embeds[0].description).toEndWith('Review the gateway logs.');
+    expect(payload.embeds[0].fields[0].value).toContain('**Code** ECONNREFUSED');
+    expect(payload.embeds[0].fields[0].value).toContain('**Message** Connection refused');
+    expect(payload.embeds[0].fields[0].value).toContain('**Cause** TypeError: password=[REDACTED]');
+    expect(payload.embeds[0].fields[3].value).toContain('at chargeOrder (checkout.ts:42:7)');
+    expect(JSON.stringify(payload)).not.toContain('fixture-secret');
+  });
+
   test('uses developer-defined text even when the original message is disabled', async () => {
     const { tracker, requests } = withDiscord(() => new Response(null, { status: 204 }), {
       includeMessage: false,
@@ -38,7 +55,7 @@ describe('Discord transport', () => {
     });
     const { embeds, allowed_mentions } = await requests[0].json();
     expect(embeds[0].title).toBe('Checkout | Payment failed');
-    expect(embeds[0].description).toBe('Check the payment gateway.');
+    expect(embeds[0].description).toEndWith('\n\nCheck the payment gateway.');
     expect(allowed_mentions.roles).toEqual([]);
   });
 
@@ -47,7 +64,7 @@ describe('Discord transport', () => {
     await tracker.captureError(new TypeError('Payment failed'), { title: ' ', description: '\n' });
     const { embeds } = await requests[0].json();
     expect(embeds[0].title).toBe('TypeError');
-    expect(embeds[0].description).toBe('Payment failed');
+    expect(embeds[0].fields[0].value).toContain('**Message** Payment failed');
   });
 
   test('redacts custom text, enforces embed limits, and keeps optional stack frames', async () => {
@@ -66,10 +83,10 @@ describe('Discord transport', () => {
     expect(embed.title.length).toBe(256);
     expect(embed.description.length).toBeLessThanOrEqual(4096);
     expect(embed.title.length + embed.description.length + fieldLength).toBeLessThanOrEqual(6000);
-    expect(embed.description).toContain('at fff');
+    expect(embed.fields.find((field) => field.name === 'Stack trace').value).toContain('at fff');
     expect(packet).not.toContain('title-secret');
     expect(packet).not.toContain('description-secret');
-    expect(packet).not.toContain(error.message);
+    expect(embed.fields.find((field) => field.name === 'Stack trace').value).not.toContain(error.message);
   });
 
   test('only critical events ping the explicitly configured role', async () => {
@@ -78,12 +95,12 @@ describe('Discord transport', () => {
     const result = await tracker.captureError(new Error('Critical'), { severity: 'critical' });
     const regular = await requests[0].json();
     const critical = await requests[1].json();
-    expect(regular.content).toStartWith('## 🔎 Error · Needs investigation');
-    expect(regular.content).not.toContain('<@');
+    expect(regular.content).toBeUndefined();
+    expect(regular.embeds[0].description).toStartWith('**🔎 Error · Needs investigation**');
     expect(regular.allowed_mentions).toEqual({ parse: [], roles: [] });
-    expect(critical.content.split('\n')[1]).toBe(`<@&${role}>`);
+    expect(critical.content).toBe(`<@&${role}>`);
     expect(critical.allowed_mentions).toEqual({ parse: [], roles: [role] });
-    expect(critical.content).toEndWith([`Event ID: ${result.eventId}`, '```'].join('\n'));
+    expect(critical.embeds[0].fields[2].value).toBe(['```', `Event ID: ${result.eventId}`, '```'].join('\n'));
     expect(new URL(requests[0].url).searchParams.get('wait')).toBe('true');
     expect(new URL(requests[0].url).searchParams.get('thread_id')).toBe('123456789012345680');
     expect(requests[0].redirect).toBe('error');
@@ -98,7 +115,7 @@ describe('Discord transport', () => {
     expect(raw).not.toContain('privateToken');
     expect(raw).not.toContain('mock-token');
     expect(raw).not.toContain('query-secret');
-    expect(JSON.parse(raw).embeds[0].description.length).toBeLessThanOrEqual(900);
+    expect(JSON.parse(raw).embeds[0].fields[0].value.length).toBeLessThanOrEqual(1024);
   });
 
   test.each([

@@ -23,6 +23,8 @@ export interface ErrorEvent extends Readonly<CaptureContext> {
   readonly severity: Severity;
   readonly name: string;
   readonly message?: string;
+  readonly errorCode?: string;
+  readonly cause?: string;
   readonly stack?: string;
 }
 
@@ -87,6 +89,13 @@ function httpErrorStatus(value: unknown): number | undefined {
   return undefined;
 }
 
+function causeSummary(error: unknown): string | undefined {
+  const cause = readErrorProperty(error, 'cause');
+  const name = sanitize(readErrorProperty(cause, 'name'), 80);
+  const message = sanitize(readErrorProperty(cause, 'message'), 280) ?? sanitize(cause, 280);
+  return [name, message].filter(Boolean).join(': ') || undefined;
+}
+
 function boundedInteger(value: number, min: number, max: number, name: string): number {
   if (!Number.isInteger(value) || value < min || value > max) {
     throw new RangeError(`${name} must be an integer between ${min} and ${max}`);
@@ -126,6 +135,9 @@ export function createTracker(options: TrackerOptions): Tracker {
           ?? httpErrorStatus(readErrorProperty(error, 'statusCode'))
           ?? httpErrorStatus(readErrorProperty(error, 'status')),
         name: sanitize(readErrorProperty(error, 'name'), 100) ?? 'Error',
+        errorCode: sanitize(readErrorProperty(error, 'code'), 60)
+          ?? sanitize(readErrorProperty(error, 'digest'), 60),
+        cause: includeMessage ? causeSummary(error) : undefined,
         message: includeMessage
           ? sanitize(readErrorProperty(error, 'message'), 900) ?? sanitize(error, 900) ?? 'Unknown error'
           : undefined,

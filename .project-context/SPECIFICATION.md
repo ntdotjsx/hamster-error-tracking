@@ -69,6 +69,6 @@
 
 ### v0.5.0
 
-- A native Discord heading shows the status above a single copyable Diagnostics block. The block contains the Event ID and any available Request ID, route, and release. Context is displayed without inline columns, and alerts use the high-resolution GIF variants.
+- One Discord embed shows the status, custom summary, full-width Error and Context sections, a copyable Diagnostics block, and an optional Stack trace. GIFs appear in its top-right thumbnail.
 - README documents server-only configuration for Next.js, Vercel, Bun/Elysia and Node.js. Framework examples use init() so the README environment values apply directly.
-- Verified with 79 automated cases, clean package consumption and framework smoke tests, and seven actual Discord webhook messages. Discord returned the expected heading, fenced diagnostics, context, and embed media details.
+- Verified with 81 automated cases and seven real Discord messages. The live suite checked the target thumbnail positions, all three proxied GIFs, fenced diagnostics, and detailed critical error data including stack frames.

@@ -3,11 +3,11 @@
   "iteration": 2,
   "readinessScore": 100,
   "status": "VERIFIED_0_5_0_AWAITING_NPM_RELEASE",
-  "lastUpdated": "2026-12-04T13:38:25.5005018+07:00",
+  "lastUpdated": "2026-12-04T13:56:17.1597322+07:00",
   "confirmedSpecs": {
     "scope": "Server-side Discord-first package for Next.js on Vercel/serverless, plus Elysia and framework-neutral capture.",
     "techStack": "TypeScript 7.0.2, Node.js 26.13.0 and 24.22.3, Next.js 16.5.0, Elysia 1.4.32, Bun 1.4.4",
-    "dataContracts": "Tracker factory and explicit transports remain supported. v0.3.0 adds init, captureException, its captureError alias, and captureRequestError for Next.js. v0.4.0 adds optional HTTP statusCode and Discord includeGif.",
+    "dataContracts": "Tracker factory and explicit transports remain supported. v0.3.0 adds init, captureException, its captureError alias, and captureRequestError for Next.js. v0.4.0 adds optional HTTP statusCode and Discord includeGif. v0.5.0 adds sanitized error code or digest and cause, optional environment-enabled stack frames, and validated Next.js request identifiers.",
     "security": "Server-only use, Discord webhook host validation, secret pattern redaction, allowlisted context fields and critical-only role allowlisting.",
     "architecture": "Framework-neutral tracker with independent transport outcomes, bounded best-effort sends and a Discord transport."
   },
@@ -25,7 +25,8 @@
     "npm account 2FA was enabled. The public 0.3.0 tarball was accepted into Staged Publishing under stage d1a5e24d-2a91-4f96-8318-6354224b6bc6, tag latest, shasum f6ff6e8eced9c3c8b1c4099d61c76ab9c09be58d.",
     "npm approved and published hamster-error-tracking@0.3.0 as public. The latest tag resolves to 0.3.0, registry SHA-1 matches the inspected tarball, and clean installs from the registry passed package smoke tests with npm and Bun.",
     "v0.4.0 passed 77 tests, fresh tarball smoke tests on npm and Bun, and four live Discord cases. The returned Discord embed matched its status label and GIF and included a proxied image for each case. Discord message IDs: 1578297178877599816, 1578297187425853523, 1578297196640608298, 1578297205188599941.",
-    "v0.5.0 passed 79 automated tests and seven live Discord layout cases, including copied diagnostic text, optional data, no GIF, status variants, and redaction. The test messages used no live role mention because no test role was configured. The final tarball passed npm, Bun, Next.js and Elysia smoke checks."
+    "v0.5.0 passed 79 automated tests and seven live Discord layout cases, including copied diagnostic text, optional data, no GIF, status variants, and redaction. The test messages used no live role mention because no test role was configured. The final tarball passed npm, Bun, Next.js and Elysia smoke checks.",
+    "Final v0.5.0 replaces the preview layout with one embed, a right-side Discord thumbnail, and full-width Error, Context, Diagnostics and optional Stack trace sections. All 81 automated tests and all seven real webhook cases passed. The three GIFs were retrievable through Discord proxy. Detailed critical test message: 1578303642404913213. Tarball SHA-1: 3c36663df41101ca659acc1d413e185dc7382d37."
   ],
   "readyToExecute": true
 }

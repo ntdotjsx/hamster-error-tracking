@@ -2,7 +2,7 @@
 
 ## ติดตั้งและตั้งค่า
 
-ใช้แพ็กเกจ `hamster-error-tracking` รุ่น 0.5.0 ขึ้นไปสำหรับหัวข้อสถานะขนาดใหญ่และบล็อก Diagnostics ที่คัดลอกได้ หากได้รับไฟล์แพ็กเกจ ให้ใช้ path จริงของไฟล์
+ใช้แพ็กเกจ `hamster-error-tracking` รุ่น 0.5.0 ขึ้นไปสำหรับ Discord embed ที่รวมสถานะ บล็อก Diagnostics และ GIF ไว้ในการ์ดเดียว หากได้รับไฟล์แพ็กเกจ ให้ใช้ path จริงของไฟล์
 
 ```sh
 npm install ./hamster-error-tracking-0.5.0.tgz
@@ -70,7 +70,7 @@ try {
 
 Discord ใช้แมวเหลือบมองสำหรับ `4xx`, Ralph “I’m in danger” สำหรับ `5xx` หรือ `critical` และแมวแลบลิ้นสำหรับ error ที่ยังไม่มี HTTP status ป้ายข้อความระบุประเภทเหตุการณ์และรหัส HTTP เมื่อมี ส่วนการ ping ยศใช้ระดับ `critical` ตามเดิม
 
-กด **Copy Code** ที่บล็อก **Diagnostics** ใน Discord เพื่อคัดลอก Event ID พร้อม Request ID, Route และ Release ที่แอปส่งมาในเหตุการณ์นั้น
+คัดลอก Event ID, Request ID, Route และ Release จากบล็อก **Diagnostics** ส่วน **Error** จะแสดงชนิด error, ข้อความ, error code และสาเหตุเมื่อมี ตั้งค่า `HAMSTER_INCLUDE_STACK=true` เมื่อต้องการ stack trace สำหรับวิเคราะห์ ส่วน GIF อยู่เป็นภาพย่อมุมขวาบนของ embed
 
 ## เลือกจุดดัก error
 

@@ -6,9 +6,9 @@ const roleId = '123456789012345678';
 
 async function alert(error: unknown, context: CaptureContext = {}, includeGif = true) {
   let packet: {
-    content: string;
+    content?: string;
     allowed_mentions: { roles: string[] };
-    embeds: { image?: { url: string }; fields: { name: string; value: string }[] }[];
+    embeds: { description: string; thumbnail?: { url: string }; fields: { name: string; value: string }[] }[];
   } | undefined;
   const { captureError } = createTracker({
     service: 'test',
@@ -29,7 +29,7 @@ async function alert(error: unknown, context: CaptureContext = {}, includeGif = 
   const [embed] = packet.embeds;
   return {
     embed,
-    status: packet.content.split('\n')[0].slice(3),
+    status: embed.description.split('\n')[0].slice(2, -2),
     roles: packet.allowed_mentions.roles,
     content: packet.content,
   };
@@ -44,9 +44,9 @@ test.each([
 ] as const)('matches HTTP status %s with the expected label and GIF', async (statusCode, label, filename) => {
   const { status, embed, roles, content } = await alert(new Error('fixture'), { statusCode });
   expect(status).toBe(label);
-  expect(embed.image?.url).toEndWith(filename);
+  expect(embed.thumbnail?.url).toEndWith(filename);
   expect(roles).toEqual([]);
-  expect(content).not.toContain('<@');
+  expect(content).toBeUndefined();
 });
 
 test('critical severity takes priority over the HTTP category and still allows the configured role', async () => {
@@ -55,15 +55,15 @@ test('critical severity takes priority over the HTTP category and still allows t
     severity: 'critical',
   });
   expect(status).toBe('🚨 Critical incident · HTTP 429');
-  expect(embed.image?.url).toEndWith('ralph-wiggum-the-simpsons.gif');
+  expect(embed.thumbnail?.url).toEndWith('ralph-wiggum-the-simpsons.gif');
   expect(roles).toEqual([roleId]);
-  expect(content.split('\n')[1]).toBe(`<@&${roleId}>`);
+  expect(content).toBe(`<@&${roleId}>`);
 });
 
 test('critical alerts without a known HTTP status keep the critical label and GIF', async () => {
   const { status, embed } = await alert(new Error('fixture'), { severity: 'critical' });
   expect(status).toBe('🚨 Critical incident');
-  expect(embed.image?.url).toEndWith('ralph-wiggum-the-simpsons.gif');
+  expect(embed.thumbnail?.url).toEndWith('ralph-wiggum-the-simpsons.gif');
 });
 
 test('uses the explicit status first, then the error statusCode, then the error status', async () => {
@@ -85,5 +85,5 @@ test('ignores a throwing status accessor and still captures the fallback status'
 test('disabling GIFs keeps the status label and omits embed images', async () => {
   const { status, embed } = await alert(new Error('fixture'), { statusCode: 403 }, false);
   expect(status).toBe('😬 Client error · HTTP 403');
-  expect(embed.image).toBeUndefined();
+  expect(embed.thumbnail).toBeUndefined();
 });

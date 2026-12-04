@@ -52,7 +52,7 @@ export function init(options: InitOptions = {}): void {
       timeoutMs: options.timeoutMs,
       maxInFlight: options.maxInFlight,
       includeMessage: options.includeMessage,
-      includeStack: options.includeStack,
+      includeStack: options.includeStack ?? env.HAMSTER_INCLUDE_STACK === 'true',
     }),
     release: options.release ?? env.VERCEL_GIT_COMMIT_SHA,
   };
@@ -69,14 +69,16 @@ export const captureError = captureException;
 /** Next.js Node.js onRequestError hook. Accepts optional overrides when called from a custom hook. */
 export async function captureRequestError(
   error: unknown,
-  request: { method: string },
+  request: { method: string; headers?: Record<string, string | string[]> },
   context: { routePath: string },
   details?: CaptureContext,
 ): Promise<void> {
+  const requestId = request.headers?.['x-vercel-id'] ?? request.headers?.['x-request-id'];
   const result = await captureException(error, {
     framework: 'nextjs',
     method: request.method,
     route: context.routePath,
+    requestId: typeof requestId === 'string' && /^[a-z0-9._:-]{1,120}$/i.test(requestId) ? requestId : undefined,
     ...details,
   });
   if (!result) return;

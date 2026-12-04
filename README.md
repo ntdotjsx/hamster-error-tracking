@@ -30,6 +30,7 @@ HAMSTER_SERVICE_NAME=checkout-api
 | `DISCORD_DEVELOPER_ROLE_ID` | Optional Discord Role ID. Only `critical` alerts ping this role. |
 | `VERCEL_ENV` / `NODE_ENV` | Optional environment shown in alerts. Uses `VERCEL_ENV` first, then `NODE_ENV`, then `development`. Vercel and Next.js normally set these for you. |
 | `VERCEL_GIT_COMMIT_SHA` | Optional default release shown in Diagnostics. Vercel can supply it. |
+| `HAMSTER_INCLUDE_STACK` | Optional. Set to `true` to show stack frames in the default Discord tracker. |
 
 - **Next.js locally** — put the variables in `.env.local` at the app root, add [instrumentation.ts](examples/nextjs/instrumentation.ts), and restart the app.
 - **Next.js on Vercel** — open **Project → Settings → Environment Variables**. Set the variables for **Production** and, if needed, **Preview**. Redeploy after changing them. Use a test webhook for Preview.
@@ -85,7 +86,9 @@ Alerts show a status label and reaction GIF by default. Pass an HTTP `statusCode
 
 Set `init({ includeGif: false })` or `discordWebhook({ webhookUrl, includeGif: false })` for text-only alerts. Role notifications still require `severity: 'critical'` and a configured role.
 
-Each alert has a large status heading followed by a **Diagnostics** code block. Use Discord's **Copy Code** control to copy the Event ID and any available Request ID, route, and release together. Optional values appear when the application supplies them. The embed below shows the error summary, service context, and reaction GIF. [Discord code blocks](https://support.discord.com/hc/en-us/articles/210298617-Markdown-Text-101-Chat-Formatting-Bold-Italic-Underline) · [Discord Copy Code control](https://discord.com/blog/discord-patch-notes-april-3-2025)
+One Discord embed contains the status, Developer summary, Error details, Context, and a **Diagnostics** code block. The GIF is in the top-right thumbnail. The **Error** section shows the exception type, message, error code or Next.js digest, and available cause. Set `includeMessage: false` if you want to omit exception messages and cause text.
+
+Copy the Event ID and any available Request ID, route, and release from **Diagnostics**. The Next.js hook can use `x-vercel-id` or `x-request-id` when it contains a valid identifier. Set `HAMSTER_INCLUDE_STACK=true` or `init({ includeStack: true })` to get a separate **Stack trace** block. [Discord code blocks](https://support.discord.com/hc/en-us/articles/210298617-Markdown-Text-101-Chat-Formatting-Bold-Italic-Underline)
 
 - **Next.js on Vercel** — copy [instrumentation.ts](examples/nextjs/instrumentation.ts) to the app root, or `src/` alongside `app/` or `pages/`. It connects Next.js 15+ server errors directly to `captureRequestError` and awaits each alert. For custom title, description, or severity, call `captureRequestError(error, request, context, details)` inside your own hook. [Next.js instrumentation](https://nextjs.org/docs/app/api-reference/file-conventions/instrumentation)
 - **Elysia on Bun** — use the hook in [app.ts](examples/elysia/app.ts) on the application before defining its routes. Its hook lets Elysia continue handling the original error. For a plugin, use Elysia's error-hook scope settings as needed. [Elysia error handling](https://elysiajs.com/patterns/error-handling)
