@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json.schemastore.org/mcp-servers.json",
+  "project": "HAMSTER-ERROR-TRACKING",
+  "lastAudited": "2026-12-04T12:28:13.3646307+07:00",
+  "mcpServers": {
+    "discord-docs": {
+      "url": "https://docs.discord.com/mcp",
+      "enabled": false,
+      "purpose": "Official Discord documentation search; deployment and webhook delivery use the Discord HTTP API."
+    },
+    "next-devtools": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "next-devtools-mcp@latest"
+      ],
+      "purpose": "Optional local Next.js development diagnostics",
+      "enabled": false
+    },
+    "vercel": {
+      "url": "https://mcp.vercel.com",
+      "purpose": "Optional project and deployment diagnostics with account authorization",
+      "enabled": false
+    }
+  },
+  "recommendedTools": []
+}

@@ -1,0 +1,43 @@
+{
+  "name": "hamster-error-tracking",
+  "version": "0.2.0",
+  "description": "Server-side error alerts for Next.js, Elysia, and other frameworks, with Discord Webhook support.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "examples",
+    "skills/hamster-error-tracking"
+  ],
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "bun test",
+    "prepack": "npm run build"
+  },
+  "keywords": [
+    "error-tracking",
+    "discord",
+    "webhook",
+    "nextjs",
+    "elysia",
+    "bun"
+  ],
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2"
+  }
+}

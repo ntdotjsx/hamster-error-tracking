@@ -1,0 +1,24 @@
+{
+  "projectName": "HAMSTER-ERROR-TRACKING",
+  "iteration": 2,
+  "readinessScore": 100,
+  "status": "BUILT_NPM_PUBLISH_FORBIDDEN",
+  "lastUpdated": "2026-12-04T12:50:45.0655693+07:00",
+  "confirmedSpecs": {
+    "scope": "Server-side Discord-first package for Next.js on Vercel/serverless, plus Elysia and framework-neutral capture.",
+    "techStack": "TypeScript 7.0.2, Node.js 26.13.0 and 24.22.3, Next.js 16.5.0, Elysia 1.4.32, Bun 1.4.4",
+    "dataContracts": "Typed CaptureContext, ErrorEvent, CaptureResult and Transport APIs. v0.2.0 adds optional title and description to CaptureContext and ErrorEvent.",
+    "security": "Server-only use, Discord webhook host validation, secret pattern redaction, allowlisted context fields and critical-only role allowlisting.",
+    "architecture": "Framework-neutral tracker with independent transport outcomes, bounded best-effort sends and a Discord transport."
+  },
+  "openQuestions": [],
+  "researchNotes": [
+    "Reviewed official Discord, Next.js, Elysia, Node.js and Bun references on 2026-12-04 in Asia/Bangkok. See SPECIFICATION.md.",
+    "Checked Vercel Node.js versions, npm public publishing and authentication, package name availability, and official Next.js and Vercel MCP options.",
+    "Production-mode Next.js and Elysia integration tests passed using simulated Discord. The inspected v0.1.0 tarball installed cleanly through npm and Bun. npm whoami returned ENEEDAUTH. Live Discord notification and Vercel deployment are unverified.",
+    "Live Discord Webhook smoke test from the installed v0.1.0 package succeeded for an ordinary error. Event ID: 7b14bf85-d6be-4ce1-adbf-fc088d7f11c0. A live developer-role notification still requires a role ID.",
+    "v0.2.0 passed 16 automated tests. The packed version installed with npm and Bun. Live Discord returned the expected custom title and description for Event ID 073b2a5a-4eeb-4436-a84b-14c53c7321ce.",
+    "55 automated tests passed with 100% Bun-reported line coverage. Installed the final tarball in separate npm and Bun projects and passed the smoke test on Node.js 26, Node.js 24 and Bun. npm authentication succeeded, but the registry rejected the public publish request with HTTP 403."
+  ],
+  "readyToExecute": true
+}
