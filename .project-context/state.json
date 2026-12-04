@@ -2,12 +2,12 @@
   "projectName": "HAMSTER-ERROR-TRACKING",
   "iteration": 2,
   "readinessScore": 100,
-  "status": "BUILT_NPM_PUBLISH_FORBIDDEN",
-  "lastUpdated": "2026-12-04T12:50:45.0655693+07:00",
+  "status": "VERIFIED_0_5_0_AWAITING_NPM_RELEASE",
+  "lastUpdated": "2026-12-04T13:38:25.5005018+07:00",
   "confirmedSpecs": {
     "scope": "Server-side Discord-first package for Next.js on Vercel/serverless, plus Elysia and framework-neutral capture.",
     "techStack": "TypeScript 7.0.2, Node.js 26.13.0 and 24.22.3, Next.js 16.5.0, Elysia 1.4.32, Bun 1.4.4",
-    "dataContracts": "Typed CaptureContext, ErrorEvent, CaptureResult and Transport APIs. v0.2.0 adds optional title and description to CaptureContext and ErrorEvent.",
+    "dataContracts": "Tracker factory and explicit transports remain supported. v0.3.0 adds init, captureException, its captureError alias, and captureRequestError for Next.js. v0.4.0 adds optional HTTP statusCode and Discord includeGif.",
     "security": "Server-only use, Discord webhook host validation, secret pattern redaction, allowlisted context fields and critical-only role allowlisting.",
     "architecture": "Framework-neutral tracker with independent transport outcomes, bounded best-effort sends and a Discord transport."
   },
@@ -18,7 +18,14 @@
     "Production-mode Next.js and Elysia integration tests passed using simulated Discord. The inspected v0.1.0 tarball installed cleanly through npm and Bun. npm whoami returned ENEEDAUTH. Live Discord notification and Vercel deployment are unverified.",
     "Live Discord Webhook smoke test from the installed v0.1.0 package succeeded for an ordinary error. Event ID: 7b14bf85-d6be-4ce1-adbf-fc088d7f11c0. A live developer-role notification still requires a role ID.",
     "v0.2.0 passed 16 automated tests. The packed version installed with npm and Bun. Live Discord returned the expected custom title and description for Event ID 073b2a5a-4eeb-4436-a84b-14c53c7321ce.",
-    "55 automated tests passed with 100% Bun-reported line coverage. Installed the final tarball in separate npm and Bun projects and passed the smoke test on Node.js 26, Node.js 24 and Bun. npm authentication succeeded, but the registry rejected the public publish request with HTTP 403."
+    "55 automated tests passed with 100% Bun-reported line coverage. Installed the final tarball in separate npm and Bun projects and passed the smoke test on Node.js 26, Node.js 24 and Bun. npm authentication succeeded, but the registry rejected the public publish request with HTTP 403.",
+    "Five live Discord cases passed from installed v0.2.0: default error details (message 1578289789273251861), custom Thai multiline content (1578289798324555907), blank overrides (1578289807191310347), redaction and opt-in stack (1578289816053874739), and critical without a configured role (1578289825222623353). Each Discord response matched the expected embed and contained no mentions. Live notification of a configured role remains unverified.",
+    "v0.3.0 verified with 62 Bun tests, Elysia and installed-package smoke tests on Node.js 24, Node.js 26, and Bun. The Next.js production fixture exercised the direct request-error hook and a separate route bundle invoking the same SDK initialization.",
+    "Interactive npm sign-in succeeded. The registry rejected publishing v0.3.0 with HTTP 403 and explicitly required 2FA. The account profile confirmed 2FA was off when queried.",
+    "npm account 2FA was enabled. The public 0.3.0 tarball was accepted into Staged Publishing under stage d1a5e24d-2a91-4f96-8318-6354224b6bc6, tag latest, shasum f6ff6e8eced9c3c8b1c4099d61c76ab9c09be58d.",
+    "npm approved and published hamster-error-tracking@0.3.0 as public. The latest tag resolves to 0.3.0, registry SHA-1 matches the inspected tarball, and clean installs from the registry passed package smoke tests with npm and Bun.",
+    "v0.4.0 passed 77 tests, fresh tarball smoke tests on npm and Bun, and four live Discord cases. The returned Discord embed matched its status label and GIF and included a proxied image for each case. Discord message IDs: 1578297178877599816, 1578297187425853523, 1578297196640608298, 1578297205188599941.",
+    "v0.5.0 passed 79 automated tests and seven live Discord layout cases, including copied diagnostic text, optional data, no GIF, status variants, and redaction. The test messages used no live role mention because no test role was configured. The final tarball passed npm, Bun, Next.js and Elysia smoke checks."
   ],
   "readyToExecute": true
 }

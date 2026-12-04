@@ -78,11 +78,12 @@ describe('Discord transport', () => {
     const result = await tracker.captureError(new Error('Critical'), { severity: 'critical' });
     const regular = await requests[0].json();
     const critical = await requests[1].json();
-    expect(regular.content).toBeUndefined();
+    expect(regular.content).toStartWith('## 🔎 Error · Needs investigation');
+    expect(regular.content).not.toContain('<@');
     expect(regular.allowed_mentions).toEqual({ parse: [], roles: [] });
-    expect(critical.content).toBe(`<@&${role}>`);
+    expect(critical.content.split('\n')[1]).toBe(`<@&${role}>`);
     expect(critical.allowed_mentions).toEqual({ parse: [], roles: [role] });
-    expect(critical.embeds[0].fields).toContainEqual({ name: 'Event ID', value: result.eventId, inline: true });
+    expect(critical.content).toEndWith([`Event ID: ${result.eventId}`, '```'].join('\n'));
     expect(new URL(requests[0].url).searchParams.get('wait')).toBe('true');
     expect(new URL(requests[0].url).searchParams.get('thread_id')).toBe('123456789012345680');
     expect(requests[0].redirect).toBe('error');

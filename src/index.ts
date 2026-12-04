@@ -4,3 +4,5 @@ export type {
 } from './tracker.js';
 export { discordWebhook } from './discord.js';
 export type { DiscordWebhookOptions } from './discord.js';
+export { init, captureException, captureError, captureRequestError } from './sdk.js';
+export type { InitOptions } from './sdk.js';

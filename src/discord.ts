@@ -3,12 +3,19 @@ import type { DeliveryOutcome, ErrorEvent, Transport } from './tracker.js';
 export interface DiscordWebhookOptions {
   webhookUrl: string;
   roleIds?: readonly string[];
+  /** Include a reaction GIF based on the alert status. Default: true. */
+  includeGif?: boolean;
   /** Optional fetch implementation for tests or custom networking. */
   fetch?: typeof globalThis.fetch;
 }
 
 const snowflake = /^[1-9]\d{16,19}$/;
 const webhookPath = /^\/api\/(?:v\d+\/)?webhooks\/[1-9]\d{16,19}\/[A-Za-z0-9_-]+\/?$/;
+const reactionGifs = {
+  investigation: 'https://media1.tenor.com/m/2MKDZLAlgF8AAAAd/cat-with-tongue-eat-it-up.gif',
+  clientError: 'https://media1.tenor.com/m/1d1TQC7aK2YAAAAd/cat-filter.gif',
+  danger: 'https://media1.tenor.com/m/qXtoQyONMSoAAAAd/ralph-wiggum-the-simpsons.gif',
+};
 
 function discordUrl(rawUrl: string): string {
   let url: URL;
@@ -34,32 +41,69 @@ function text(value: string): string {
   return value.replace(/[\x60<>]/g, (character) => ({ '`': 'ˋ', '<': '‹', '>': '›' })[character] ?? character);
 }
 
-function payload(event: ErrorEvent, roles: string[]) {
+function singleLine(value: string): string {
+  return value.replace(/[\r\n\t\u2028\u2029]+/g, ' ');
+}
+
+function codeBlock(value: string): string {
+  return `\`\`\`\n${value.replace(/\x60{3,}/g, (fence) => 'ˋ'.repeat(fence.length))}\n\`\`\``;
+}
+
+function appearance({ severity, statusCode }: ErrorEvent) {
+  if (severity === 'critical') {
+    return {
+      label: statusCode ? `🚨 Critical incident · HTTP ${statusCode}` : '🚨 Critical incident',
+      gif: reactionGifs.danger,
+      color: 0xe33232,
+    };
+  }
+  if (statusCode !== undefined) {
+    return statusCode >= 500
+      ? { label: `⚠️ Server error · HTTP ${statusCode}`, gif: reactionGifs.danger, color: 0xe76f51 }
+      : { label: `😬 Client error · HTTP ${statusCode}`, gif: reactionGifs.clientError, color: 0xe9c46a };
+  }
+  return { label: '🔎 Error · Needs investigation', gif: reactionGifs.investigation, color: 0xf0a13a };
+}
+
+function payload(event: ErrorEvent, roles: string[], includeGif: boolean) {
   const mentions = event.severity === 'critical' ? roles : [];
   const summary = event.description ?? event.message;
-  const fields = [
-    { name: 'Service', value: event.service, inline: true },
-    { name: 'Environment', value: event.environment, inline: true },
-    { name: 'Severity', value: event.severity, inline: true },
-    { name: 'Event ID', value: event.id, inline: true },
+  const status = appearance(event);
+  const diagnostics: ReadonlyArray<readonly [string, string | undefined]> = [
+    ['Event ID', event.id],
+    ['Request ID', event.requestId],
+    ['Route', event.route ? [event.method, event.route].filter(Boolean).join(' ') : undefined],
+    ['Release', event.release],
   ];
-  const contextFields: ReadonlyArray<readonly [string, string | undefined]> = [
-    ['Route', event.route], ['Method', event.method], ['Request ID', event.requestId],
-    ['Release', event.release], ['Framework', event.framework],
+  const context: ReadonlyArray<readonly [string, string | undefined]> = [
+    ['Service', event.service],
+    ['Environment', event.environment],
+    ['Severity', event.severity],
+    ['Framework', event.framework],
+    ['Method', event.route ? undefined : event.method],
   ];
-  for (const [name, value] of contextFields) {
-    if (value) fields.push({ name, value, inline: true });
-  }
   return {
-    content: mentions.length ? mentions.map((id) => `<@&${id}>`).join(' ') : undefined,
+    content: [
+      `## ${status.label}`,
+      mentions.length ? mentions.map((id) => `<@&${id}>`).join(' ') : undefined,
+      '**Diagnostics**',
+      codeBlock(diagnostics.flatMap(([name, value]) => value ? [`${name}: ${singleLine(value)}`] : []).join('\n')),
+    ].filter(Boolean).join('\n'),
     allowed_mentions: { parse: [], roles: mentions },
     embeds: [{
       title: text(event.title ?? event.name),
-      description: [summary && text(summary), event.stack && `\`\`\`\n${text(event.stack)}\n\`\`\``]
+      description: [summary && text(summary), event.stack && codeBlock(text(event.stack))]
         .filter(Boolean).join('\n\n') || undefined,
-      color: event.severity === 'critical' ? 0xe33232 : 0xf0a13a,
+      color: status.color,
+      image: includeGif ? { url: status.gif } : undefined,
       timestamp: event.timestamp,
-      fields: fields.map((field) => ({ ...field, value: text(field.value) })),
+      fields: [{
+        name: 'Context',
+        inline: false,
+        value: context.flatMap(([name, value]) => value
+          ? [`**${name}** ${text(singleLine(value)).replace(/[*_~|]/g, '\\$&')}`]
+          : []).join('\n'),
+      }],
     }],
   };
 }
@@ -95,12 +139,13 @@ export function discordWebhook(options: DiscordWebhookOptions): Transport {
     throw new TypeError('Configure up to 10 valid Discord role IDs');
   }
   const sendRequest = options.fetch ?? globalThis.fetch;
+  const includeGif = options.includeGif ?? true;
   let rateLimitedUntil = 0;
 
   return {
     name: 'discord',
     async send(event, signal, deadline) {
-      const body = JSON.stringify(payload(event, roles));
+      const body = JSON.stringify(payload(event, roles, includeGif));
       let attempts = 0;
       while (true) {
         const now = performance.now();

@@ -49,6 +49,7 @@ describe('webhook configuration and payload', () => {
       title: 'Outage <@&123456789012345678>',
       description: 'Check the service. @everyone',
       severity: 'critical',
+      statusCode: 503,
       route: '/api/outage?raw=discard#fragment',
       method: 'POST',
       requestId: 'request123',
@@ -61,13 +62,22 @@ describe('webhook configuration and payload', () => {
     expect(request.method).toBe('POST');
     expect(request.headers.get('content-type')).toBe('application/json');
     expect(url.searchParams.toString()).toBe('thread_id=123456789012345681&wait=true');
-    expect(packet.content).toBe(`<@&${firstRole}> <@&${secondRole}>`);
+    expect(packet.content.split('\n').slice(0, 3)).toEqual([
+      '## 🚨 Critical incident · HTTP 503',
+      `<@&${firstRole}> <@&${secondRole}>`,
+      '**Diagnostics**',
+    ]);
+    expect(packet.content).toContain([
+      '```', `Event ID: ${result.eventId}`, 'Request ID: request123', 'Route: POST /api/outage',
+      'Release: release123', '```',
+    ].join('\n'));
     expect(packet.allowed_mentions).toEqual({ parse: [], roles: [firstRole, secondRole] });
     expect(packet.embeds[0].title).not.toContain('<@');
-    expect(Object.fromEntries(packet.embeds[0].fields.map(({ name, value }) => [name, value]))).toEqual({
-      Service: 'api', Environment: 'test', Severity: 'critical', 'Event ID': result.eventId,
-      Route: '/api/outage', Method: 'POST', 'Request ID': 'request123', Framework: 'nextjs', Release: 'release123',
-    });
+    expect(packet.embeds[0].fields).toEqual([{
+      name: 'Context',
+      value: '**Service** api\n**Environment** test\n**Severity** critical\n**Framework** nextjs',
+      inline: false,
+    }]);
     expect(result.deliveries).toEqual([{ transport: 'discord', status: 'delivered' }]);
   });
 
@@ -81,9 +91,31 @@ describe('webhook configuration and payload', () => {
     const { captureError, requests } = harness(() => new Response(null, { status: 204 }));
     await captureError('outage', { severity: 'critical' });
     const packet = await requests[0].json();
-    expect(packet.content).toBeUndefined();
+    expect(packet.content).not.toContain('<@');
     expect(packet.allowed_mentions).toEqual({ parse: [], roles: [] });
     expect(packet.embeds[0].color).toBe(0xe33232);
+  });
+
+  test('keeps diagnostics in a single fenced block even when metadata contains line breaks and backticks', async () => {
+    const { captureError, requests } = harness(() => Response.json({ id: 'test-message' }));
+    await captureError('fixture', {
+      requestId: 'abc```\n@everyone',
+      route: '/api/<id>',
+      release: 'tag\twith\nwhitespace',
+    });
+    const { content, allowed_mentions } = await requests[0].json();
+    expect(content.match(/```/g)).toEqual(['```', '```']);
+    expect(content).toContain('Request ID: abcˋˋˋ @everyone\nRoute: /api/<id>\nRelease: tag with whitespace');
+    expect(allowed_mentions).toEqual({ parse: [], roles: [] });
+  });
+
+  test('reports an HTTP method without adding an empty Route to diagnostics', async () => {
+    const { captureError, requests } = harness(() => new Response(null, { status: 204 }));
+    const result = await captureError(new Error('fixture'), { method: 'GET' });
+    const { content, embeds } = await requests[0].json();
+    expect(content).toEndWith([`Event ID: ${result.eventId}`, '```'].join('\n'));
+    expect(content).not.toContain('Route:');
+    expect(embeds[0].fields[0].value).toContain('**Method** GET');
   });
 });
 

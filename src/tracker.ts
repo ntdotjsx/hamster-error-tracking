@@ -6,6 +6,8 @@ export interface CaptureContext {
   /** Custom alert summary. Trimmed and limited to 2400 characters. */
   description?: string;
   severity?: Severity;
+  /** HTTP error status, from 400 to 599. Defaults to a numeric statusCode or status on the error. */
+  statusCode?: number;
   route?: string;
   method?: string;
   requestId?: string;
@@ -71,12 +73,17 @@ function sanitize(value: unknown, limit: number): string | undefined {
   return text.length <= limit ? text : text.slice(0, limit - 1).replace(/[\uD800-\uDBFF]$/, '') + '…';
 }
 
-function readText(error: unknown, key: 'name' | 'message' | 'stack', limit: number): string | undefined {
+function readErrorProperty(error: unknown, key: string): unknown {
   try {
-    if (typeof error === 'object' && error !== null) return sanitize(Reflect.get(error, key), limit);
+    if (typeof error === 'object' && error !== null) return Reflect.get(error, key);
   } catch {
     // Error getters and proxies can throw while being inspected.
   }
+  return undefined;
+}
+
+function httpErrorStatus(value: unknown): number | undefined {
+  if (typeof value === 'number' && Number.isInteger(value) && value >= 400 && value <= 599) return value;
   return undefined;
 }
 
@@ -105,7 +112,7 @@ export function createTracker(options: TrackerOptions): Tracker {
 
   return {
     async captureError(error, context = {}) {
-      const stack = includeStack ? readText(error, 'stack', 1400) : undefined;
+      const stack = includeStack ? sanitize(readErrorProperty(error, 'stack'), 1400) : undefined;
       const frames = stack?.split('\n').filter((line) => /^\s*at\s/.test(line)).join('\n');
       const event: ErrorEvent = Object.freeze({
         id: globalThis.crypto.randomUUID(),
@@ -115,9 +122,12 @@ export function createTracker(options: TrackerOptions): Tracker {
         title: sanitize(context.title, 256),
         description: sanitize(context.description, 2400),
         severity: context.severity === 'critical' ? 'critical' : 'error',
-        name: readText(error, 'name', 100) ?? 'Error',
+        statusCode: httpErrorStatus(context.statusCode)
+          ?? httpErrorStatus(readErrorProperty(error, 'statusCode'))
+          ?? httpErrorStatus(readErrorProperty(error, 'status')),
+        name: sanitize(readErrorProperty(error, 'name'), 100) ?? 'Error',
         message: includeMessage
-          ? readText(error, 'message', 900) ?? sanitize(error, 900) ?? 'Unknown error'
+          ? sanitize(readErrorProperty(error, 'message'), 900) ?? sanitize(error, 900) ?? 'Unknown error'
           : undefined,
         stack: frames || undefined,
         route: sanitize(context.route?.split(/[?#]/, 1)[0], 200),
