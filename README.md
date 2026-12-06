@@ -2,6 +2,12 @@
 
 Server-side error alerts for Node.js and Bun. Send errors to a Discord webhook, optionally mention a developer role for critical incidents, and plug in additional notification channels through the same tracker. Zero runtime dependencies.
 
+[![NPM Downloads](https://nodei.co/npm-dl/hamster-error-tracking.png)](https://npm-stat.com/charts.html?package=hamster-error-tracking)
+
+![NPM Version](https://img.shields.io/npm/v/hamster-error-tracking?style=flat-square)
+![Weekly Downloads](https://img.shields.io/npm/dw/hamster-error-tracking?style=flat-square)
+![Monthly Downloads](https://img.shields.io/npm/dm/hamster-error-tracking?style=flat-square)
+
 ## Install
 
 ```sh
