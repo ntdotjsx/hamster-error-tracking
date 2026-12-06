@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="320" viewBox="0 0 800 320" role="img" aria-label="hamster-error-tracking npm download statistics: 822 weekly downloads, 822 monthly downloads, 27.4 daily average, 758 peak daily downloads.">
+  <title>hamster-error-tracking npm Download Analytics</title>
+  <defs>
+    <linearGradient id="areaGradient-light" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0969da" stop-opacity="0.2" />
+      <stop offset="100%" stop-color="#0969da" stop-opacity="0" />
+    </linearGradient>
+    <clipPath id="chartClip-light">
+      <rect x="54" y="130" width="728" height="140" />
+    </clipPath>
+  </defs>
+
+  <g font-family="system-ui, -apple-system, BlinkMacSystemFont, &apos;Segoe UI&apos;, sans-serif">
+    <!-- Background -->
+    <rect x="0.5" y="0.5" width="799" height="319" rx="12" fill="#ffffff" stroke="#d0d7de" stroke-width="1" />
+
+    <!-- Header -->
+    <circle cx="34" cy="36" r="4.5" fill="#0969da" />
+    <text x="48" y="41" fill="#1f2328" font-size="16" font-weight="600">hamster-error-tracking</text>
+    <rect x="246" y="25" width="40" height="20" rx="10" fill="#eff6ff" stroke="#b6e3ff" stroke-width="1" />
+    <text x="266" y="39" text-anchor="middle" fill="#0969da" font-size="11" font-weight="600">npm</text>
+    <text x="772" y="40" text-anchor="end" fill="#656d76" font-size="12">Download Analytics · Last 30 Days</text>
+
+    <!-- KPI Cards -->
+    <rect x="28" y="62" width="177" height="56" rx="8" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1" />
+    <text x="42" y="83" fill="#656d76" font-size="11" font-weight="500">Weekly Downloads</text>
+    <text x="42" y="106" fill="#1f2328" font-size="20" font-weight="700">822</text>
+    <rect x="217" y="62" width="177" height="56" rx="8" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1" />
+    <text x="231" y="83" fill="#656d76" font-size="11" font-weight="500">Monthly Downloads</text>
+    <text x="231" y="106" fill="#1f2328" font-size="20" font-weight="700">822</text>
+    <rect x="406" y="62" width="177" height="56" rx="8" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1" />
+    <text x="420" y="83" fill="#656d76" font-size="11" font-weight="500">Daily Average</text>
+    <text x="420" y="106" fill="#1f2328" font-size="20" font-weight="700">27.4</text>
+    <rect x="595" y="62" width="177" height="56" rx="8" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1" />
+    <text x="609" y="83" fill="#656d76" font-size="11" font-weight="500">Peak · Dec 4</text>
+    <text x="609" y="106" fill="#1f2328" font-size="20" font-weight="700">758</text>
+
+    <!-- Chart Grid & Y-Axis -->
+    <line x1="64" y1="264.00" x2="772" y2="264.00" stroke="#eaeef2" stroke-width="1" />
+    <text x="54" y="268.00" text-anchor="end" fill="#656d76" font-size="11" font-weight="500">0</text>
+    <line x1="64" y1="222.67" x2="772" y2="222.67" stroke="#eaeef2" stroke-width="1" />
+    <text x="54" y="226.67" text-anchor="end" fill="#656d76" font-size="11" font-weight="500">300</text>
+    <line x1="64" y1="181.33" x2="772" y2="181.33" stroke="#eaeef2" stroke-width="1" />
+    <text x="54" y="185.33" text-anchor="end" fill="#656d76" font-size="11" font-weight="500">600</text>
+    <line x1="64" y1="140.00" x2="772" y2="140.00" stroke="#eaeef2" stroke-width="1" />
+    <text x="54" y="144.00" text-anchor="end" fill="#656d76" font-size="11" font-weight="500">900</text>
+
+    <!-- Area Line Chart -->
+    <g clip-path="url(#chartClip-light)">
+    <path d="M 64.00 264.00 C 72.14 264.00, 80.28 264.00, 88.41 264.00 C 96.55 264.00, 104.69 264.00, 112.83 264.00 C 120.97 264.00, 129.10 264.00, 137.24 264.00 C 145.38 264.00, 153.52 264.00, 161.66 264.00 C 169.79 264.00, 177.93 264.00, 186.07 264.00 C 194.21 264.00, 202.34 264.00, 210.48 264.00 C 218.62 264.00, 226.76 264.00, 234.90 264.00 C 243.03 264.00, 251.17 264.00, 259.31 264.00 C 267.45 264.00, 275.59 264.00, 283.72 264.00 C 291.86 264.00, 300.00 264.00, 308.14 264.00 C 316.28 264.00, 324.41 264.00, 332.55 264.00 C 340.69 264.00, 348.83 264.00, 356.97 264.00 C 365.10 264.00, 373.24 264.00, 381.38 264.00 C 389.52 264.00, 397.66 264.00, 405.79 264.00 C 413.93 264.00, 422.07 264.00, 430.21 264.00 C 438.34 264.00, 446.48 264.00, 454.62 264.00 C 462.76 264.00, 470.90 264.00, 479.03 264.00 C 487.17 264.00, 495.31 264.00, 503.45 264.00 C 511.59 264.00, 519.72 264.00, 527.86 264.00 C 536.00 264.00, 544.14 264.00, 552.28 264.00 C 560.41 264.00, 568.55 264.00, 576.69 264.00 C 584.83 264.00, 592.97 264.00, 601.10 264.00 C 609.24 264.00, 617.38 264.00, 625.52 264.00 C 633.66 264.00, 641.79 264.00, 649.93 264.00 C 658.07 264.00, 666.21 264.00, 674.34 264.00 C 682.48 264.00, 690.62 264.00, 698.76 264.00 C 706.90 264.00, 715.03 264.00, 723.17 264.00 C 731.31 264.00, 739.45 159.56, 747.59 159.56 C 755.72 159.56, 763.86 223.31, 772.00 255.18 L 772.00 264.00 L 64.00 264.00 Z" fill="url(#areaGradient-light)" />
+    <path d="M 64.00 264.00 C 72.14 264.00, 80.28 264.00, 88.41 264.00 C 96.55 264.00, 104.69 264.00, 112.83 264.00 C 120.97 264.00, 129.10 264.00, 137.24 264.00 C 145.38 264.00, 153.52 264.00, 161.66 264.00 C 169.79 264.00, 177.93 264.00, 186.07 264.00 C 194.21 264.00, 202.34 264.00, 210.48 264.00 C 218.62 264.00, 226.76 264.00, 234.90 264.00 C 243.03 264.00, 251.17 264.00, 259.31 264.00 C 267.45 264.00, 275.59 264.00, 283.72 264.00 C 291.86 264.00, 300.00 264.00, 308.14 264.00 C 316.28 264.00, 324.41 264.00, 332.55 264.00 C 340.69 264.00, 348.83 264.00, 356.97 264.00 C 365.10 264.00, 373.24 264.00, 381.38 264.00 C 389.52 264.00, 397.66 264.00, 405.79 264.00 C 413.93 264.00, 422.07 264.00, 430.21 264.00 C 438.34 264.00, 446.48 264.00, 454.62 264.00 C 462.76 264.00, 470.90 264.00, 479.03 264.00 C 487.17 264.00, 495.31 264.00, 503.45 264.00 C 511.59 264.00, 519.72 264.00, 527.86 264.00 C 536.00 264.00, 544.14 264.00, 552.28 264.00 C 560.41 264.00, 568.55 264.00, 576.69 264.00 C 584.83 264.00, 592.97 264.00, 601.10 264.00 C 609.24 264.00, 617.38 264.00, 625.52 264.00 C 633.66 264.00, 641.79 264.00, 649.93 264.00 C 658.07 264.00, 666.21 264.00, 674.34 264.00 C 682.48 264.00, 690.62 264.00, 698.76 264.00 C 706.90 264.00, 715.03 264.00, 723.17 264.00 C 731.31 264.00, 739.45 159.56, 747.59 159.56 C 755.72 159.56, 763.86 223.31, 772.00 255.18" fill="none" stroke="#0969da" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" />
+    <circle cx="747.59" cy="159.56" r="7" fill="#0969da" fill-opacity="0.18" />
+    <circle cx="747.59" cy="159.56" r="3.5" fill="#0969da" stroke="#ffffff" stroke-width="1.5" />
+    </g>
+
+    <!-- X-Axis Labels -->
+    <text x="64.00" y="282" text-anchor="start" fill="#656d76" font-size="11">Nov 6</text>
+    <text x="234.90" y="282" text-anchor="middle" fill="#656d76" font-size="11">Nov 13</text>
+    <text x="430.21" y="282" text-anchor="middle" fill="#656d76" font-size="11">Nov 21</text>
+    <text x="601.10" y="282" text-anchor="middle" fill="#656d76" font-size="11">Nov 28</text>
+    <text x="772.00" y="282" text-anchor="end" fill="#656d76" font-size="11">Dec 5</text>
+
+    <!-- Footer -->
+    <text x="28" y="305" fill="#656d76" font-size="11">Data via npm Registry</text>
+    <text x="772" y="305" text-anchor="end" fill="#656d76" font-size="11">Updated 2026-12-06 09:26 UTC</text>
+  </g>
+</svg>

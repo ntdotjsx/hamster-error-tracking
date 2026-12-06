@@ -8,6 +8,16 @@ Server-side error alerts for Node.js and Bun. Send errors to a Discord webhook, 
 ![Weekly Downloads](https://img.shields.io/npm/dw/hamster-error-tracking?style=flat-square)
 ![Monthly Downloads](https://img.shields.io/npm/dm/hamster-error-tracking?style=flat-square)
 
+## Download Statistics
+
+<a href="https://www.npmjs.com/package/hamster-error-tracking">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/npm-stats-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="./assets/npm-stats-light.svg" />
+    <img alt="hamster-error-tracking npm download analytics" src="./assets/npm-stats-dark.svg" width="800" />
+  </picture>
+</a>
+
 ## Install
 
 ```sh
