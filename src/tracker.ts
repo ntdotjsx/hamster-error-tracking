@@ -1,3 +1,8 @@
+import {
+  classifyNoise, compileNoiseOptions, extractStackFrames,
+  type Classification, type NoiseMatch, type NoiseOptions,
+} from './noise.js';
+
 export type Severity = 'error' | 'critical';
 
 export interface CaptureContext {
@@ -21,6 +26,8 @@ export interface ErrorEvent extends Readonly<CaptureContext> {
   readonly service: string;
   readonly environment: string;
   readonly severity: Severity;
+  readonly classification: Classification;
+  readonly noise?: NoiseMatch;
   readonly name: string;
   readonly message?: string;
   readonly errorCode?: string;
@@ -49,10 +56,17 @@ export interface TrackerOptions {
   includeMessage?: boolean;
   /** Opt in to bounded stack traces. Default: false. */
   includeStack?: boolean;
+  /** Browser noise classification options. Enabled by default in 'label' mode; set false to disable. */
+  noise?: NoiseOptions | false;
+  /** Optional dedicated transports used only for events classified as noise. */
+  noiseTransports?: readonly Transport[];
 }
 
 export interface CaptureResult {
   eventId: string;
+  classification: Classification;
+  noise?: NoiseMatch;
+  dropped?: boolean;
   deliveries: Array<{ transport: string } & DeliveryOutcome>;
 }
 
@@ -113,6 +127,8 @@ export function createTracker(options: TrackerOptions): Tracker {
     throw new TypeError('A service, environment, and at least one transport are required');
   }
   const transports = [...options.transports];
+  const noiseTransports = options.noiseTransports ? [...options.noiseTransports] : [];
+  const noiseConfig = compileNoiseOptions(options.noise);
   const timeoutMs = boundedInteger(options.timeoutMs ?? 2000, 1, 30000, 'timeoutMs');
   const maxInFlight = boundedInteger(options.maxInFlight ?? 8, 1, 128, 'maxInFlight');
   const includeMessage = options.includeMessage ?? true;
@@ -121,8 +137,21 @@ export function createTracker(options: TrackerOptions): Tracker {
 
   return {
     async captureError(error, context = {}) {
-      const stack = includeStack ? sanitize(readErrorProperty(error, 'stack'), 1400) : undefined;
-      const frames = stack?.split('\n').filter((line) => /^\s*at\s/.test(line)).join('\n');
+      const rawStack = sanitize(readErrorProperty(error, 'stack'), 16384);
+      const displayStack = includeStack ? sanitize(readErrorProperty(error, 'stack'), 1400) : undefined;
+      const frames = extractStackFrames(displayStack).join('\n');
+      const name = sanitize(readErrorProperty(error, 'name'), 100) ?? 'Error';
+      const rawMessage = sanitize(readErrorProperty(error, 'message'), 900) ?? sanitize(error, 900);
+      const route = sanitize(context.route?.split(/[?#]/, 1)[0], 200);
+      const framework = sanitize(context.framework, 48);
+      const noiseMatch = classifyNoise(noiseConfig, {
+        name,
+        message: rawMessage,
+        rawStack,
+        route,
+        framework,
+      });
+      const classification: Classification = noiseMatch ? 'noise' : 'actionable';
       const event: ErrorEvent = Object.freeze({
         id: globalThis.crypto.randomUUID(),
         timestamp: new Date().toISOString(),
@@ -131,24 +160,39 @@ export function createTracker(options: TrackerOptions): Tracker {
         title: sanitize(context.title, 256),
         description: sanitize(context.description, 2400),
         severity: context.severity === 'critical' ? 'critical' : 'error',
+        classification,
+        noise: noiseMatch,
         statusCode: httpErrorStatus(context.statusCode)
           ?? httpErrorStatus(readErrorProperty(error, 'statusCode'))
           ?? httpErrorStatus(readErrorProperty(error, 'status')),
-        name: sanitize(readErrorProperty(error, 'name'), 100) ?? 'Error',
+        name,
         errorCode: sanitize(readErrorProperty(error, 'code'), 60)
           ?? sanitize(readErrorProperty(error, 'digest'), 60),
         cause: includeMessage ? causeSummary(error) : undefined,
-        message: includeMessage
-          ? sanitize(readErrorProperty(error, 'message'), 900) ?? sanitize(error, 900) ?? 'Unknown error'
-          : undefined,
+        message: includeMessage ? (rawMessage ?? 'Unknown error') : undefined,
         stack: frames || undefined,
-        route: sanitize(context.route?.split(/[?#]/, 1)[0], 200),
+        route,
         method: sanitize(context.method, 24),
         requestId: sanitize(context.requestId, 120),
         release: sanitize(context.release, 120),
-        framework: sanitize(context.framework, 48),
+        framework,
       });
 
+      if (noiseMatch && noiseConfig?.onNoise) {
+        await Promise.resolve().then(() => noiseConfig.onNoise!(event)).catch(() => {});
+      }
+
+      if (noiseMatch && noiseConfig?.mode === 'drop' && noiseMatch.confidence === 'high') {
+        return {
+          eventId: event.id,
+          classification,
+          noise: noiseMatch,
+          dropped: true,
+          deliveries: [],
+        };
+      }
+
+      const targetTransports = noiseMatch && noiseTransports.length > 0 ? noiseTransports : transports;
       const controller = new AbortController();
       const deadlineAt = performance.now() + timeoutMs;
       let timer: ReturnType<typeof setTimeout> | undefined;
@@ -159,7 +203,7 @@ export function createTracker(options: TrackerOptions): Tracker {
         }, timeoutMs);
       });
       try {
-        const deliveries = await Promise.all(transports.map(async (transport) => {
+        const deliveries = await Promise.all(targetTransports.map(async (transport) => {
           if (inFlight >= maxInFlight) {
             return { transport: transport.name, status: 'failed', reason: 'capacity' } as const;
           }
@@ -171,7 +215,12 @@ export function createTracker(options: TrackerOptions): Tracker {
           const outcome = await Promise.race([work, deadline]);
           return { ...outcome, transport: transport.name };
         }));
-        return { eventId: event.id, deliveries };
+        return {
+          eventId: event.id,
+          classification,
+          ...(noiseMatch ? { noise: noiseMatch } : {}),
+          deliveries,
+        };
       } finally {
         clearTimeout(timer);
       }

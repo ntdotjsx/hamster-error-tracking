@@ -34,6 +34,7 @@ HAMSTER_SERVICE_NAME=checkout-api
 | Variable | Required | Default / Fallback Order | Purpose |
 | --- | --- | --- | --- |
 | `DISCORD_WEBHOOK_URL` | Yes (default transport) | `init({ webhookUrl })` → `DISCORD_WEBHOOK_URL` | Discord Incoming Webhook URL (`https://discord.com/api/webhooks/...`). Without it (and without custom `transports`), `init()` leaves tracking disabled. |
+| `DISCORD_NOISE_WEBHOOK_URL` | No | `init({ noiseWebhookUrl })` → `DISCORD_NOISE_WEBHOOK_URL` | Optional separate Discord webhook URL (or thread) for events classified as browser noise. |
 | `HAMSTER_SERVICE_NAME` | No | `init({ service })` → `HAMSTER_SERVICE_NAME` → `npm_package_name` → `'app'` | Service name shown in Discord Context. |
 | `DISCORD_DEVELOPER_ROLE_ID` | No | `init({ roleIds })` → `[DISCORD_DEVELOPER_ROLE_ID]` → `[]` | Discord Role ID (17–20 digit snowflake). Only `severity: 'critical'` alerts ping this role. |
 | `HAMSTER_INCLUDE_STACK` | No | `init({ includeStack })` → `HAMSTER_INCLUDE_STACK === 'true'` → `false` | Set to `true` to include bounded stack frames in alerts. |
@@ -158,6 +159,8 @@ Call `init()` once at server or worker startup and `await captureException(error
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `webhookUrl` | `string` | `DISCORD_WEBHOOK_URL` | Discord webhook URL for the default transport. |
+| `noiseWebhookUrl` | `string` | `DISCORD_NOISE_WEBHOOK_URL` | Optional dedicated Discord webhook URL for browser noise alerts. |
+| `noise` | `NoiseOptions \| false` | `{ mode: 'label', rules: defaultNoiseRules }` | Browser noise classification config (`mode: 'label' \| 'drop'`, `rules`, `firstPartyHosts`, `onNoise`). Set `false` to disable. |
 | `roleIds` | `readonly string[]` | `[DISCORD_DEVELOPER_ROLE_ID]` | Up to 10 Discord Role IDs to ping on `critical` alerts. |
 | `includeGif` | `boolean` | `true` | Include status reaction GIF thumbnail in Discord embeds. |
 | `service` | `string` | `HAMSTER_SERVICE_NAME \|\| npm_package_name \|\| 'app'` | Service name shown in alerts (max 100 chars). |
@@ -189,6 +192,9 @@ Returns `Promise<CaptureResult | undefined>`:
 ```ts
 type CaptureResult = {
   eventId: string;
+  classification: 'actionable' | 'noise';
+  noise?: { rule: string; confidence: 'high' | 'low'; reason: string };
+  dropped?: boolean;
   deliveries: Array<
     | { transport: string; status: 'delivered' }
     | {
@@ -250,8 +256,30 @@ Alerts render in a single Discord embed with the status header, Developer summar
 | `4xx` | `😬 Client error · HTTP 4xx` | [Side-eye cat](https://tenor.com/view/cat-filter-side-eye-oop-embarrassed-gif-15410565035060767590) |
 | `5xx` | `⚠️ Server error · HTTP 5xx` | [Ralph Wiggum "I'm in danger"](https://tenor.com/view/ralph-wiggum-the-simpsons-simpsons-i%27m-in-danger-im-in-danger-gif-12212469452113785130) |
 | `critical` | `🚨 Critical incident` (+ HTTP code when known) | Ralph Wiggum "I'm in danger" |
+| Browser noise | `🔇 Browser noise · Likely non-actionable` | None (omitted; never pings roles) |
 
 Set `init({ includeGif: false })` or `discordWebhook({ webhookUrl, includeGif: false })` for text-only alerts.
+
+## Browser noise classification
+
+By default, Hamster classifies common browser-injected noise (such as `wallet-injection` errors on `window.ethereum` / `window.solana` and `extension-script` frames from `chrome-extension://`, `moz-extension://`, or `safari-web-extension://`) in `'label'` mode without dropping events. Raw stacks (both V8 and Safari/WebKit formats) are inspected for first-party frames even when `includeStack` is `false`. Events without a stack trace are marked `confidence: 'low'` and are never dropped even in `'drop'` mode.
+
+```ts
+import * as Hamster from 'hamster-error-tracking';
+
+Hamster.init({
+  service: 'jeju-pos',
+  noiseWebhookUrl: process.env.DISCORD_NOISE_WEBHOOK_URL,
+  noise: {
+    mode: 'label', // 'label' | 'drop'
+    firstPartyHosts: ['pos.example.com'],
+    rules: Hamster.defaultNoiseRules,
+    onNoise: (event) => {
+      // Optional hook for external counters, metrics, or escalation
+    },
+  },
+});
+```
 
 ## Delivery and data handling
 

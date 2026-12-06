@@ -6,6 +6,8 @@ declare const process: { env: Record<string, string | undefined> } | undefined;
 export interface InitOptions extends Partial<TrackerOptions> {
   /** Uses DISCORD_WEBHOOK_URL by default. */
   webhookUrl?: string;
+  /** Optional Discord webhook URL for browser noise alerts. Uses DISCORD_NOISE_WEBHOOK_URL by default. */
+  noiseWebhookUrl?: string;
   /** Uses DISCORD_DEVELOPER_ROLE_ID by default. */
   roleIds?: readonly string[];
   /** Include status reaction GIFs on the default Discord transport. Default: true. */
@@ -30,6 +32,7 @@ export function init(options: InitOptions = {}): void {
 
   const env = typeof process === 'undefined' ? {} : process.env;
   const webhookUrl = options.webhookUrl ?? env.DISCORD_WEBHOOK_URL;
+  const noiseWebhookUrl = options.noiseWebhookUrl ?? env.DISCORD_NOISE_WEBHOOK_URL;
   const roleId = env.DISCORD_DEVELOPER_ROLE_ID;
   const transports = options.transports ?? (webhookUrl
     ? [discordWebhook({
@@ -38,6 +41,13 @@ export function init(options: InitOptions = {}): void {
       includeGif: options.includeGif,
     })]
     : []);
+  const noiseTransports = options.noiseTransports ?? (!options.transports && noiseWebhookUrl
+    ? [discordWebhook({
+      webhookUrl: noiseWebhookUrl,
+      roleIds: [],
+      includeGif: false,
+    })]
+    : undefined);
 
   if (transports.length === 0) {
     delete runtime[clientKey];
@@ -49,6 +59,8 @@ export function init(options: InitOptions = {}): void {
       service: options.service ?? (env.HAMSTER_SERVICE_NAME || env.npm_package_name || 'app'),
       environment: options.environment ?? (env.VERCEL_ENV || env.NODE_ENV || 'development'),
       transports,
+      noiseTransports,
+      noise: options.noise,
       timeoutMs: options.timeoutMs,
       maxInFlight: options.maxInFlight,
       includeMessage: options.includeMessage,

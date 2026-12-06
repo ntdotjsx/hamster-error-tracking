@@ -49,7 +49,14 @@ function codeBlock(value: string): string {
   return `\`\`\`\n${value.replace(/\x60{3,}/g, (fence) => 'ˋ'.repeat(fence.length))}\n\`\`\``;
 }
 
-function appearance({ severity, statusCode }: ErrorEvent) {
+function appearance({ classification, severity, statusCode }: ErrorEvent) {
+  if (classification === 'noise') {
+    return {
+      label: '🔇 Browser noise · Likely non-actionable',
+      gif: undefined,
+      color: 0x6c757d,
+    };
+  }
   if (severity === 'critical') {
     return {
       label: statusCode ? `🚨 Critical incident · HTTP ${statusCode}` : '🚨 Critical incident',
@@ -66,7 +73,7 @@ function appearance({ severity, statusCode }: ErrorEvent) {
 }
 
 function payload(event: ErrorEvent, roles: string[], includeGif: boolean) {
-  const mentions = event.severity === 'critical' ? roles : [];
+  const mentions = event.severity === 'critical' && event.classification !== 'noise' ? roles : [];
   const status = appearance(event);
   const error = [
     `**Type** ${text(singleLine(event.name))}`,
@@ -79,6 +86,7 @@ function payload(event: ErrorEvent, roles: string[], includeGif: boolean) {
     ['Request ID', event.requestId],
     ['Route', event.route ? [event.method, event.route].filter(Boolean).join(' ') : undefined],
     ['Release', event.release],
+    ['Reason', event.noise?.reason],
   ];
   const context: ReadonlyArray<readonly [string, string | undefined]> = [
     ['Service', event.service],
@@ -94,7 +102,7 @@ function payload(event: ErrorEvent, roles: string[], includeGif: boolean) {
       title: text(event.title ?? event.name),
       description: [`**${status.label}**`, event.description && text(event.description)].filter(Boolean).join('\n\n'),
       color: status.color,
-      thumbnail: includeGif ? { url: status.gif } : undefined,
+      thumbnail: includeGif && status.gif ? { url: status.gif } : undefined,
       timestamp: event.timestamp,
       fields: [
         { name: 'Error', inline: false, value: error },
